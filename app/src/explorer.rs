@@ -1,10 +1,21 @@
-use std::ffi::OsString;
 use std::io;
-use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
 
+#[cfg(target_os = "macos")]
+use std::ffi::OsStr;
+#[cfg(windows)]
+use std::ffi::OsString;
+
+#[cfg(windows)]
+pub const LABEL: &str = "Open in Explorer";
+#[cfg(target_os = "macos")]
+pub const LABEL: &str = "Reveal in Finder";
+
 /// Only `/select` is ever passed: Explorer highlights the item and never opens or runs it.
+#[cfg(windows)]
 fn select_argument(path: &Path) -> Option<OsString> {
+    use std::os::windows::ffi::OsStrExt;
+
     let quoted = path.as_os_str().encode_wide().any(|c| c == u16::from(b'"'));
     if quoted || !path.is_absolute() {
         return None;
@@ -15,18 +26,40 @@ fn select_argument(path: &Path) -> Option<OsString> {
     Some(argument)
 }
 
+/// Only `-R` is ever passed: Finder reveals the item and never opens or runs it.
+#[cfg(target_os = "macos")]
+fn reveal_arguments(path: &Path) -> Option<[&OsStr; 2]> {
+    path.is_absolute()
+        .then(|| [OsStr::new("-R"), path.as_os_str()])
+}
+
 /// The single reviewed process launch in this application.
 #[allow(clippy::disallowed_types, clippy::disallowed_methods)]
 pub fn reveal(path: &Path) -> io::Result<()> {
-    use std::os::windows::process::CommandExt;
+    #[cfg(windows)]
+    let (program, argument) = {
+        let argument = select_argument(path).ok_or(io::ErrorKind::InvalidInput)?;
+        let windows = std::env::var_os("SystemRoot").ok_or(io::ErrorKind::NotFound)?;
+        (Path::new(&windows).join("explorer.exe"), argument)
+    };
+    #[cfg(target_os = "macos")]
+    let (program, arguments) = (
+        "/usr/bin/open",
+        reveal_arguments(path).ok_or(io::ErrorKind::InvalidInput)?,
+    );
 
-    let argument = select_argument(path).ok_or(io::ErrorKind::InvalidInput)?;
-    let windows = std::env::var_os("SystemRoot").ok_or(io::ErrorKind::NotFound)?;
-    // Explorer needs the quotes around the path only, hence `raw_arg`. No shell is involved.
-    std::process::Command::new(Path::new(&windows).join("explorer.exe"))
-        .raw_arg(argument)
-        .spawn()
-        .map(drop)
+    let mut command = std::process::Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // Explorer needs the quotes around the path only, hence `raw_arg`. No shell is involved.
+        command.raw_arg(argument).spawn().map(drop)
+    }
+    // `status` reaps the short-lived `open` process.
+    #[cfg(target_os = "macos")]
+    {
+        command.args(arguments).status().map(drop)
+    }
 }
 
 #[cfg(test)]

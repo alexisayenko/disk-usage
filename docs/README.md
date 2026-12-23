@@ -20,7 +20,7 @@ all of that without prejudging the flavor.
 This project is **one product, delivered through two top-level code
 folders**: `scanner/` (directory scanner library) and `app/` (desktop UI).
 
-- Disk Usage — a small TreeSize-like viewer for Windows 11.
+- Disk Usage — a small TreeSize-like viewer for Windows 11 and macOS.
 
 If a second product ever appears (rare), see
 [Multi-product split](#multi-product-split).
@@ -144,6 +144,9 @@ and rules):
   store metadata and legal-page drafts
 - [`tasks/README.md`](tasks/README.md) — task spec + frontmatter
 - [`tech/README.md`](tech/README.md) — stack + decisions frame
+- [`tech/architecture.md`](tech/architecture.md) — crates, scan data flow,
+  platform differences
+- [`tech/decisions/README.md`](tech/decisions/README.md) — ADR index
 - [`tech/ci-cd.md`](tech/ci-cd.md) — CI/CD playbook (manual
   workflows, test layers, deploy and release paths)
 - [`ui-ux/README.md`](ui-ux/README.md) — screen + journey spec,
@@ -192,7 +195,9 @@ docs/
 │   ├── README.md
 │   └── task-XXXX.md                    # numbered tasks
 ├── tech/                               # entry: tech/README.md
-│   └── ci-cd.md                        # CI/CD playbook
+│   ├── architecture.md                 # crates, data flow, platforms
+│   ├── ci-cd.md                        # CI/CD playbook
+│   └── decisions/                      # entry: decisions/README.md
 ├── ui-ux/                              # entry: ui-ux/README.md
 │   ├── style-guide.md                  # visual + interaction standards
 │   ├── performance-guide.md            # end-to-end UX performance

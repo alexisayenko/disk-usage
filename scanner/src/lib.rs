@@ -71,12 +71,14 @@ impl std::error::Error for ScanError {}
 
 pub fn scan(root: &Path, progress: &Progress) -> Result<Node, ScanError> {
     let entries = fs::read_dir(root).map_err(ScanError::Io)?;
+    let boundary = Boundary::new(root).map_err(ScanError::Io)?;
     // Recursion depth follows directory depth, so workers need more than the default stack.
     let pool = rayon::ThreadPoolBuilder::new()
         .stack_size(16 * 1024 * 1024)
         .build()
         .map_err(|e| ScanError::Io(io::Error::other(e)))?;
-    let node = pool.install(|| scan_entries(root.as_os_str().to_owned(), entries, progress));
+    let node =
+        pool.install(|| scan_entries(root.as_os_str().to_owned(), entries, &boundary, progress));
     if progress.is_cancelled() {
         Err(ScanError::Cancelled)
     } else {
@@ -109,6 +111,70 @@ fn is_directory(meta: &Metadata) -> bool {
     meta.is_dir()
 }
 
+/// Logical length on Windows.
+#[cfg(not(unix))]
+fn file_size(meta: &Metadata) -> u64 {
+    meta.len()
+}
+
+/// Allocated size on disk.
+#[cfg(unix)]
+fn file_size(meta: &Metadata) -> u64 {
+    use std::os::unix::fs::MetadataExt;
+    meta.blocks() * 512
+}
+
+/// Directories that a scan of `root` must not enter.
+#[cfg(not(target_os = "macos"))]
+struct Boundary;
+
+#[cfg(not(target_os = "macos"))]
+impl Boundary {
+    fn new(_root: &Path) -> io::Result<Self> {
+        Ok(Self)
+    }
+
+    fn excludes(&self, _path: &Path, _meta: &Metadata) -> bool {
+        false
+    }
+}
+
+/// Directories that a scan of `root` must not enter: other volumes, and the second path to a
+/// firmlinked directory.
+#[cfg(target_os = "macos")]
+struct Boundary {
+    root: std::path::PathBuf,
+    device: u64,
+}
+
+#[cfg(target_os = "macos")]
+impl Boundary {
+    fn new(root: &Path) -> io::Result<Self> {
+        use std::os::unix::fs::MetadataExt;
+        Ok(Self {
+            root: root.to_path_buf(),
+            device: root.metadata()?.dev(),
+        })
+    }
+
+    fn excludes(&self, path: &Path, meta: &Metadata) -> bool {
+        use std::os::unix::fs::MetadataExt;
+        if meta.dev() != self.device {
+            return true;
+        }
+        // `/Users` and `/System/Volumes/Data/Users` are one directory. When the scan reaches the
+        // short path too, the long one is left out.
+        let Ok(rest) = path.strip_prefix("/System/Volumes/Data") else {
+            return false;
+        };
+        let short = Path::new("/").join(rest);
+        short.starts_with(&self.root)
+            && short
+                .symlink_metadata()
+                .is_ok_and(|s| (s.dev(), s.ino()) == (meta.dev(), meta.ino()))
+    }
+}
+
 fn dir_node(name: OsString) -> Node {
     Node {
         name,
@@ -120,12 +186,12 @@ fn dir_node(name: OsString) -> Node {
     }
 }
 
-fn scan_dir(path: &Path, name: OsString, progress: &Progress) -> Node {
+fn scan_dir(path: &Path, name: OsString, boundary: &Boundary, progress: &Progress) -> Node {
     if progress.is_cancelled() {
         return dir_node(name);
     }
     match fs::read_dir(path) {
-        Ok(entries) => scan_entries(name, entries, progress),
+        Ok(entries) => scan_entries(name, entries, boundary, progress),
         Err(e) => {
             progress.record_error(&e);
             let mut node = dir_node(name);
@@ -135,7 +201,12 @@ fn scan_dir(path: &Path, name: OsString, progress: &Progress) -> Node {
     }
 }
 
-fn scan_entries(name: OsString, entries: fs::ReadDir, progress: &Progress) -> Node {
+fn scan_entries(
+    name: OsString,
+    entries: fs::ReadDir,
+    boundary: &Boundary,
+    progress: &Progress,
+) -> Node {
     progress.dirs.fetch_add(1, Relaxed);
     let mut node = dir_node(name);
     let mut subdirs = Vec::new();
@@ -157,11 +228,14 @@ fn scan_entries(name: OsString, entries: fs::ReadDir, progress: &Progress) -> No
         }
         if is_directory(&meta) {
             if !link {
-                subdirs.push((entry.path(), entry.file_name()));
+                let path = entry.path();
+                if !boundary.excludes(&path, &meta) {
+                    subdirs.push((path, entry.file_name()));
+                }
             }
             continue;
         }
-        let size = meta.len();
+        let size = file_size(&meta);
         progress.files.fetch_add(1, Relaxed);
         progress.bytes.fetch_add(size, Relaxed);
         node.children.push(Node {
@@ -176,7 +250,7 @@ fn scan_entries(name: OsString, entries: fs::ReadDir, progress: &Progress) -> No
 
     let dirs: Vec<Node> = subdirs
         .into_par_iter()
-        .map(|(path, name)| scan_dir(&path, name, progress))
+        .map(|(path, name)| scan_dir(&path, name, boundary, progress))
         .collect();
     node.children.extend(dirs);
     node.size = node.children.iter().map(|c| c.size).sum();

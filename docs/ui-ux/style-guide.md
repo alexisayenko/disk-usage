@@ -46,7 +46,8 @@ rationale per rule so future-us can revisit.
 
 - Popup dismissal: the "Choose folder" window has a close button.
 - Tabs: n/a.
-- Gestures: right-click a name for "Open in Explorer".
+- Gestures: right-click a name for "Open in Explorer" ("Reveal in Finder" on
+  macOS).
 
 ### Voice & copy
 

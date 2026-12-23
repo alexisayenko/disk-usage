@@ -1,0 +1,19 @@
+# Decisions
+
+Architecture decision records, one file per decision:
+`adr-NNNN-<slug>.md`. The format rules are in
+[`../README.md#common-slots`](../README.md#common-slots).
+
+These first records were written on 2026-12-23 from the code, its comments
+and the project instructions. Where no reason or alternative was written
+down, they say "not recorded".
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| [0001](adr-0001-read-only.md) | The app is strictly read-only | Accepted |
+| [0002](adr-0002-rust-egui.md) | Rust with egui, two crates | Accepted |
+| [0003](adr-0003-in-app-folder-picker.md) | In-app folder picker | Accepted |
+| [0004](adr-0004-reveal-only-process-launch.md) | One process launch, reveal only | Accepted |
+| [0005](adr-0005-size-accounting.md) | Size accounting per OS | Accepted |
+| [0006](adr-0006-volume-boundaries.md) | macOS volume and firmlink boundaries | Accepted |
+| [0007](adr-0007-links-not-followed.md) | Links are not followed | Accepted |

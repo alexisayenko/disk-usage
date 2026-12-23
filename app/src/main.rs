@@ -31,6 +31,30 @@ fn main() -> eframe::Result {
     )
 }
 
+#[cfg(windows)]
+fn drives() -> Vec<PathBuf> {
+    ('A'..='Z')
+        .map(|letter| PathBuf::from(format!("{letter}:\\")))
+        .filter(|path| path.exists())
+        .collect()
+}
+
+/// The startup volume, then the other mounted volumes.
+#[cfg(target_os = "macos")]
+fn drives() -> Vec<PathBuf> {
+    let mut volumes: Vec<PathBuf> = std::fs::read_dir("/Volumes")
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        // The startup volume appears here as a symlink to `/`.
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .map(|e| e.path())
+        .collect();
+    volumes.sort();
+    volumes.insert(0, PathBuf::from("/"));
+    volumes
+}
+
 struct Scan {
     progress: Arc<Progress>,
     result: Receiver<Result<Node, ScanError>>,
@@ -54,10 +78,7 @@ struct App {
 
 impl App {
     fn new() -> Self {
-        let drives: Vec<PathBuf> = ('A'..='Z')
-            .map(|letter| PathBuf::from(format!("{letter}:\\")))
-            .filter(|path| path.exists())
-            .collect();
+        let drives = drives();
         Self {
             target: drives.first().cloned().unwrap_or_default(),
             drives,
@@ -222,7 +243,7 @@ impl App {
                             }
                             let mut name = node.name.to_string_lossy().into_owned();
                             if node.is_dir && !row.index.is_empty() {
-                                name.push('\\');
+                                name.push(std::path::MAIN_SEPARATOR);
                             }
                             if node.denied {
                                 name.push_str(" (access denied)");
@@ -231,7 +252,7 @@ impl App {
                                 .truncate()
                                 .sense(egui::Sense::click());
                             ui.add(label).context_menu(|ui| {
-                                if ui.button("Open in Explorer").clicked() {
+                                if ui.button(explorer::LABEL).clicked() {
                                     reveal = Some(path.clone());
                                     ui.close_menu();
                                 }
@@ -250,7 +271,7 @@ impl App {
                         cell(ui, 90.0, height, |ui| {
                             ui.label(format!("{} files", node.files));
                         });
-                        if ui.small_button("Open in Explorer").clicked() {
+                        if ui.small_button(explorer::LABEL).clicked() {
                             reveal = Some(path.clone());
                         }
                     });
@@ -266,7 +287,7 @@ impl App {
         }
         if let Some(path) = reveal {
             if let Err(e) = explorer::reveal(&path) {
-                self.status = format!("Cannot open Explorer: {e}");
+                self.status = format!("{} failed: {e}", explorer::LABEL);
             }
         }
     }

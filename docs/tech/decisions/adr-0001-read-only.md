@@ -1,0 +1,41 @@
+# ADR-0001: The app is strictly read-only
+
+Status: Accepted · 2026-12-23 · Task: none (predates the task files)
+
+## Context
+
+The app walks whole drives. Being strictly read-only is a hard requirement
+from the owner, stated in [`CLAUDE.md`](../../../CLAUDE.md#read-only-rule).
+
+## Decision
+
+No code path creates, writes, renames, moves or deletes files or folders, or
+changes attributes or permissions. That includes settings, logs and caches.
+There is no elevation, and no delete, clean-up or move feature.
+
+## Enforcement
+
+- `clippy.toml` lists disallowed methods and types; both crate roots `deny`
+  those lints outside tests and `forbid(unsafe_code)`.
+- `scanner/tests/readonly_guard.rs` scans the non-test sources for forbidden
+  APIs, allows only listed `fs::` items and a single `Command::new`, and
+  checks that the guard attributes stay and that eframe persistence and `rfd`
+  are absent from `app/Cargo.toml`.
+- `scanner/src/tests.rs` compares a temporary tree before and after a scan.
+- eframe runs with `persist_window: false`.
+
+## Limits
+
+- The guard and lints cover the `app` and `scanner` sources, not dependencies.
+  eframe 0.31 enables clipboard and link-opening support in `egui-winit`
+  (the `arboard` and `webbrowser` crates). The app code creates no links.
+- Some `clippy.toml` entries name Windows-only symlink functions, so clippy on
+  macOS warns that they are unreachable. The guard test still rejects
+  `fs::symlink` through its `fs::` allowlist.
+- The operating system may update access times, the graphics driver may keep
+  its own cache, and Explorer and Finder are separate programs with full file
+  operations. What the OS itself writes while the app runs was not checked.
+
+## Alternatives
+
+Not recorded.

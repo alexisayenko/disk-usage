@@ -14,7 +14,8 @@ exists in the product's mental model and persists across UIs and
 features. Each file covers data model, invariants, edge cases,
 and constraints.
 
-No concept files are written yet.
+Concepts so far: [scan target](scan-target.md),
+[size tree](size-tree.md).
 
 ## What a concept is not
 

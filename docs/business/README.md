@@ -9,11 +9,11 @@ work-area axes (C1, C2, …), see [`../concerns.md`](../concerns.md).
 
 ## Audience
 
-People on Windows 11 who want to see which folders and files take up space. Nothing further decided.
+People on Windows 11 or macOS who want to see which folders and files take up space. Nothing further decided.
 
 ## Scope (v1)
 
-A read-only disk usage viewer: scan a drive or folder, browse the size tree, select an item in Explorer. Later versions: not decided.
+A read-only disk usage viewer: scan a drive or folder, browse the size tree, select an item in Explorer or Finder. Later versions: not decided.
 
 ## Monetization
 
@@ -31,7 +31,8 @@ Things deliberately out of scope. Each line defends an absence.
 
 ## Open questions
 
-- Monetization, distribution and licensing model.
+- Monetization.
+- Distribution beyond GitHub Releases, including any store.
 
 ## Resolved
 
@@ -39,7 +40,8 @@ Historical decisions with dates — load-bearing for understanding
 why the current shape is what it is. Don't delete; the trail is
 the audit.
 
-None recorded.
+- 2026-12-23 — the source is in a public GitHub repository, all rights
+  reserved ([`LICENSE`](../../LICENSE)); v0.1.0 is on GitHub Releases.
 
 ## File layout
 

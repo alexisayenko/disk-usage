@@ -31,14 +31,30 @@ Don't pre-create — extract on first real entry. See
     ([`../ui-ux/README.md`](../ui-ux/README.md)) are numbered
     separately.
 
+## Stack
+
+Rust, eframe/egui 0.31 and rayon; Windows 11 and macOS. See
+[`architecture.md`](architecture.md) and [`decisions/`](decisions/README.md).
+
 ## Deploy and CI
 
 No pipeline or deployment is set up. Local build: `cargo build --release`
-produces `target\release\disk-usage.exe`.
+produces `target\release\disk-usage.exe` on Windows and
+`target/release/disk-usage` on macOS. The
+[v0.1.0](https://github.com/alexisayenko/disk-usage/releases/tag/v0.1.0)
+release carries a Windows executable.
 
 ## Known gaps
 
-None recorded as accepted.
+As of 2026-12-23; none is recorded as accepted.
+
+- The Windows build has not been verified since the macOS port.
+- On macOS, `cargo test` passes (14 tests); the UI and "Reveal in Finder" have
+  not been checked by hand.
+- `cargo clippy --all-targets` on macOS gives 2 warnings: `clippy.toml` lists
+  Windows-only symlink functions.
+- A failed `open -R` on macOS is not reported
+  ([ADR-0004](decisions/adr-0004-reveal-only-process-launch.md)).
 
 ## Open questions
 

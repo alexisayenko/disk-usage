@@ -8,16 +8,19 @@ as *constraints* inside the section they apply to — see
 
 ## Obligation classes
 
-None identified yet.
+### Third-party licenses
 
-Group obligations by source — e.g. *Image licensing*, *Data
-protection*, *App store policy*, *Tax & invoicing*. For each:
+- **Rule:** dependencies carry their own license terms. The default egui fonts
+  compiled into the app (`epaint_default_fonts`) include OFL-1.1 and
+  Ubuntu-font-1.0 parts.
+- **Source:** the crates' license metadata.
+- **How the project complies:** not reviewed. The v0.1.0 release attaches only
+  the executable, with no third-party notices.
 
-- What the rule is.
-- Where it comes from (license terms, regulation, platform
-  policy).
-- How the project complies — concrete actions, not aspirations.
+Group further obligations by source — e.g. *Data protection*, *App store
+policy*.
 
 ## Other obligations (open)
 
-- Third-party crate license obligations and distribution terms: not decided.
+- Third-party notices for distributed builds: open.
+- The project's own [`LICENSE`](../../LICENSE) reserves all rights.

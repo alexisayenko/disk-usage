@@ -5,8 +5,9 @@ plan with a $0 Actions budget. Extracted from moene
 (`project-moodtracker`), which is the worked example throughout;
 swap its commands for the project's own and keep the shape.
 
-Status for Disk Usage: no workflow is set up and there is no GitHub repo
-yet. The text below is the generic playbook.
+Status for Disk Usage: no workflow is set up. The GitHub repository is public,
+and v0.1.0 has a Windows executable attached. The text below is the generic
+playbook.
 
 ## Principles
 

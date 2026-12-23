@@ -1,7 +1,8 @@
 # Product
 
-A small TreeSize-like viewer for Windows 11: pick a drive or folder, scan it, and
-browse folders and files sorted by size. It is useful for finding what takes up
+A small TreeSize-like viewer for Windows 11 and macOS: pick a drive or folder,
+scan it, browse folders and files sorted by size, and reveal an item in
+Explorer or Finder. It is useful for finding what takes up
 space, and it deliberately cannot change anything it shows.
 
 Purpose: see where disk space goes without any risk to the files.

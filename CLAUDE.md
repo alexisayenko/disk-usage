@@ -19,7 +19,8 @@ This application must always be strictly read-only. It is a hard requirement fro
 - Do not add delete, clean-up, move or similar features.
 - Open files and directories for metadata only. Never request elevation.
 - Keep eframe persistence off. Do not use native file dialogs.
-- The only process launch is `app/src/explorer.rs` (`explorer.exe /select`), with no shell.
+- The only process launch is `app/src/explorer.rs` (`explorer.exe /select` on Windows,
+  `/usr/bin/open -R` on macOS), with no shell.
 - Do not weaken `clippy.toml`, the lint attributes, `forbid(unsafe_code)` or
   `scanner/tests/readonly_guard.rs`. If a change needs that, stop and ask the user.
 - Tests may write only inside temporary directories.
@@ -28,16 +29,17 @@ Before finishing a change, run `cargo test` and `cargo clippy --all-targets`.
 
 ## Product
 
-Disk Usage is a small TreeSize-like viewer for Windows 11. The user picks a
+Disk Usage is a small TreeSize-like viewer for Windows 11 and macOS. The user picks a
 drive or folder, scans it, browses the size tree and can select an item in
-Explorer. Audience beyond that and monetization: not decided.
+Explorer or Finder. Audience beyond that and monetization: not decided.
 
 ## Tech stack
 
-Rust (MSVC toolchain) with eframe/egui and rayon, as a Cargo workspace:
-`scanner` (parallel directory scanner library) and `app` (desktop UI, package
-`disk-usage`). Deploy target: a local `target\release\disk-usage.exe`; no
-release pipeline yet.
+Rust (MSVC toolchain on Windows) with eframe/egui and rayon, as a Cargo
+workspace: `scanner` (parallel directory scanner library) and `app` (desktop UI,
+package `disk-usage`). Deploy target: a local `target\release\disk-usage.exe` on
+Windows or `target/release/disk-usage` on macOS; no release pipeline yet. The
+v0.1.0 GitHub release has a Windows executable.
 
 ## Project-meta
 
@@ -65,12 +67,15 @@ Task-file updates ship with the work they describe
 
 ## Repo
 
-Not a git repository yet, and no GitHub repo exists.
+Public GitHub repo
+[alexisayenko/disk-usage](https://github.com/alexisayenko/disk-usage), branch
+`main`.
 
 ## Where to look for more
 
 - [README.md](README.md) — repo entry point + structure
 - [docs/README.md](docs/README.md) — docs subtree map
+- [docs/tech/decisions/README.md](docs/tech/decisions/README.md) — ADRs
 - [docs/tech/ci-cd.md](docs/tech/ci-cd.md) — CI/CD playbook
 - [docs/product/README.md](docs/product/README.md) — product idea and
   constraints

@@ -2,14 +2,18 @@
 
 ## Overview
 
-A small TreeSize-like viewer for Windows 11, written in Rust with egui.
+A small TreeSize-like viewer for Windows 11 and macOS, written in Rust with egui.
 
 - `scanner`: parallel directory scanner library.
 - `app`: desktop UI (package `disk-usage`).
 
+[Release v0.1.0](https://github.com/alexisayenko/disk-usage/releases/tag/v0.1.0)
+has an unsigned Windows 11 (x64) executable. There is no macOS download.
+
 ## Build
 
-Requires Rust (MSVC toolchain) and the Visual Studio C++ build tools.
+On Windows, requires Rust (MSVC toolchain) and the Visual Studio C++ build
+tools.
 
     cargo test
     cargo clippy --all-targets
@@ -17,13 +21,19 @@ Requires Rust (MSVC toolchain) and the Visual Studio C++ build tools.
 
 The executable is `target\release\disk-usage.exe`.
 
+On macOS, with Rust installed (`brew install rust`):
+
+    cargo build --release
+    ./target/release/disk-usage
+
 ## Read-only guarantee
 
 The application never creates, writes, renames, moves or deletes files or folders, and never changes
 their attributes or permissions. It stores no settings, logs or caches, and does not request
 elevation. Scanning only lists directories and reads metadata. "Open in Explorer" only selects the
-item (`explorer.exe /select`); it never opens or runs it. Folders are chosen with an in-app picker,
-because the native Windows dialog can modify files.
+item (`explorer.exe /select`); it never opens or runs it. On macOS, "Reveal in Finder" likewise only
+reveals it (`/usr/bin/open -R`). Folders are chosen with an in-app picker, because the native Windows
+dialog can modify files.
 
 Enforced by `clippy.toml`, `deny` and `forbid(unsafe_code)` attributes, and the tests in
 `scanner/tests/readonly_guard.rs` and `scanner/src/tests.rs`.
@@ -33,10 +43,15 @@ keep its own cache, and Explorer is a separate program with full file operations
 
 ## Notes
 
-- Sizes are logical file sizes, not size on disk: compression, sparse files, cluster slack and
-  cloud placeholders are not taken into account. Hard-linked files are counted once per link.
+- On Windows, sizes are logical file sizes, not size on disk: compression, sparse files, cluster
+  slack and cloud placeholders are not taken into account.
+- On macOS, sizes are allocated blocks. APFS clones are counted in full for each copy, and
+  snapshots are not counted.
+- Hard-linked files are counted once per link.
+- On macOS, other mounted volumes inside the scanned folder are not entered (pick one to scan it),
+  and firmlinked folders such as `/Users` are counted once.
 - Junctions, directory symlinks and other directory reparse points are never entered. This can
-  include cloud-synced folders such as OneDrive.
+  include cloud-synced folders such as OneDrive. Symlinks are not followed on macOS either.
 - Folders that cannot be read are counted and reported.
 
 ## Structure

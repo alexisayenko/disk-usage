@@ -16,6 +16,8 @@ For the journey concept and how it relates to screens, see
 From app start to seeing what takes up space.
 
 - **Entry:** Launch the app.
-- **Screens (in order):** Main window; "Choose folder" picker when used (no screen files written yet).
+- **Screens (in order):** [Main window](screens/main-window.md);
+  [folder picker](screens/folder-picker.md) when used.
 - **Branches:** Type a path or pick a drive instead of using the picker; "Cancel" stops a running scan.
-- **Exit / success:** Size tree shown; an item can be selected with "Open in Explorer".
+- **Exit / success:** Size tree shown; an item can be selected with "Open in
+  Explorer" ("Reveal in Finder" on macOS).

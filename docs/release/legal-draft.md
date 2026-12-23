@@ -1,6 +1,6 @@
 # Legal draft
 
-Draft text for the public legal pages of release 1 (not decided).
+Draft text for the public legal pages (not decided; none are published).
 Not legal advice; every `TO CONFIRM` is open until verified.
 
 ## Facts to verify before publishing
@@ -9,6 +9,10 @@ Not legal advice; every `TO CONFIRM` is open until verified.
 - Third parties receiving data: none in the app code — TO CONFIRM
 - Deletion and export path: n/a, nothing is stored — TO CONFIRM
 - Contact address: not decided — TO CONFIRM
+
+Source check, 2026-12-23: the `app` and `scanner` code has no network calls and
+writes no files. Dependencies were not audited, and `egui-winit` includes
+clipboard and link-opening support.
 
 ## Privacy
 
