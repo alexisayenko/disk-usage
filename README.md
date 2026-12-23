@@ -28,9 +28,18 @@ On macOS, with Rust installed (`brew install rust`):
 
 ## Read-only guarantee
 
-The application never creates, writes, renames, moves or deletes files or folders, and never changes
-their attributes or permissions. It stores no settings, logs or caches, and does not request
-elevation. Scanning only lists directories and reads metadata. "Open in Explorer" only selects the
+The application writes one file, its own list of "usual suspects", and nothing else. It never
+creates, writes, renames, moves or deletes any other file or folder, never changes attributes or
+permissions, stores no settings, logs or caches, and does not request elevation. Scanning only lists
+directories and reads metadata.
+
+The list holds the paths the user added with "Add to usual suspects", one per line in UTF-8:
+
+- macOS: `~/Library/Application Support/disk-usage/suspects.txt`
+- Windows: `%APPDATA%\disk-usage\suspects.txt`
+
+It and its `disk-usage` folder are written only when the user adds or removes an entry
+([ADR-0008](docs/tech/decisions/adr-0008-usual-suspects-list.md)). "Open in Explorer" only selects the
 item (`explorer.exe /select`); it never opens or runs it. On macOS, "Reveal in Finder" likewise only
 reveals it (`/usr/bin/open -R`). Folders are chosen with an in-app picker, because the native Windows
 dialog can modify files.

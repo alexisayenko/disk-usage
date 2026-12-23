@@ -7,10 +7,10 @@ Fast-path context for Claude Code. Full human-oriented docs:
 
 ## Key principle
 
-> Look, never touch: the app shows disk usage and changes nothing.
+> Look, never touch: the app shows disk usage and changes nothing it shows.
 
 Every feature is weighed against the read-only rule below. Anything that would
-write to the file system, or needs elevation, is cut.
+write to the file system beyond its one exception, or needs elevation, is cut.
 
 ## Read-only rule
 
@@ -18,6 +18,10 @@ This application must always be strictly read-only. It is a hard requirement fro
 
 - No code path may create, write, rename, move or delete files or folders, or change attributes or
   permissions. This includes settings, log and cache files.
+- One exception, chosen by the owner: the usual suspects list
+  ([ADR-0008](docs/tech/decisions/adr-0008-usual-suspects-list.md)). `app/src/suspects.rs` may
+  create the `disk-usage` folder in the user's config folder and write `suspects.txt` in it, only
+  when the user adds or removes an entry. Do not widen this or add a second exception.
 - Do not add delete, clean-up, move or similar features.
 - Open files and directories for metadata only. Never request elevation.
 - Keep eframe persistence off. Do not use native file dialogs.

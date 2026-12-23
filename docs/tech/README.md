@@ -49,7 +49,7 @@ release carries a Windows executable.
 As of 2026-12-23; none is recorded as accepted.
 
 - The Windows build has not been verified since the macOS port.
-- On macOS, `cargo test` passes (14 tests); the UI and "Reveal in Finder" have
+- On macOS, `cargo test` passes (31 tests); the UI and "Reveal in Finder" have
   not been checked by hand.
 - `cargo clippy --all-targets` on macOS gives 2 warnings: `clippy.toml` lists
   Windows-only symlink functions.

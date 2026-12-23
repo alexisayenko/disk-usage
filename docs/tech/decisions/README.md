@@ -17,3 +17,4 @@ down, they say "not recorded".
 | [0005](adr-0005-size-accounting.md) | Size accounting per OS | Accepted |
 | [0006](adr-0006-volume-boundaries.md) | macOS volume and firmlink boundaries | Accepted |
 | [0007](adr-0007-links-not-followed.md) | Links are not followed | Accepted |
+| [0008](adr-0008-usual-suspects-list.md) | One written file, the usual suspects list | Accepted |

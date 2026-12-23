@@ -5,13 +5,15 @@ Not legal advice; every `TO CONFIRM` is open until verified.
 
 ## Facts to verify before publishing
 
-- The app stores nothing and has no network code of its own — TO CONFIRM
+- The app stores only the user's list of usual suspects (file paths, on the
+  device) and has no network code of its own — TO CONFIRM
 - Third parties receiving data: none in the app code — TO CONFIRM
-- Deletion and export path: n/a, nothing is stored — TO CONFIRM
+- Deletion and export path: the list is a text file the user can copy or
+  delete — TO CONFIRM
 - Contact address: not decided — TO CONFIRM
 
 Source check, 2026-12-23: the `app` and `scanner` code has no network calls and
-writes no files. Dependencies were not audited, and `egui-winit` includes
+writes one file, the usual suspects list. Dependencies were not audited, and `egui-winit` includes
 clipboard and link-opening support.
 
 ## Privacy

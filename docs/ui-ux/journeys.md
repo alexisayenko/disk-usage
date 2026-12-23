@@ -21,3 +21,12 @@ From app start to seeing what takes up space.
 - **Branches:** Type a path or pick a drive instead of using the picker; "Cancel" stops a running scan.
 - **Exit / success:** Size tree shown; an item can be selected with "Open in
   Explorer" ("Reveal in Finder" on macOS).
+
+## Check the usual suspects
+
+From a list saved earlier to its current sizes.
+
+- **Entry:** Launch the app.
+- **Screens (in order):** [Main window](screens/main-window.md).
+- **Branches:** With an empty list, first run "Scan and inspect" and add rows.
+- **Exit / success:** Size tree shown under "Usual suspects".

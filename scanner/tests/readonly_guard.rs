@@ -28,15 +28,27 @@ const ALLOWED_FS: &[&str] = &["read_dir(", "ReadDir", "MetadataExt", "{self, Met
 
 const EXPLORER: &str = "app/src/explorer.rs";
 
+/// The module that keeps the usual suspects list, the one file the application writes (ADR-0008).
+const STORE: &str = "app/src/suspects.rs";
+
+/// The file system calls that `STORE` alone may make beyond the allowlist, once each.
+const STORE_CALLS: &[&str] = &["fs::create_dir(", "fs::write(", "fs::read_to_string("];
+
 fn workspace() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf()
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_path_buf()
 }
 
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
         if path.is_dir() {
-            if path.file_name().is_some_and(|n| n != "target" && n != "tests") {
+            if path
+                .file_name()
+                .is_some_and(|n| n != "target" && n != "tests")
+            {
                 rust_files(&path, out);
             }
         } else if path.extension().is_some_and(|e| e == "rs") {
@@ -66,7 +78,13 @@ fn sources() -> Vec<(String, String)> {
 
 #[test]
 fn no_mutating_apis() {
-    for (name, text) in sources() {
+    for (name, mut text) in sources() {
+        if name == STORE {
+            for call in STORE_CALLS {
+                assert_eq!(text.matches(call).count(), 1, "{name}: `{call}`");
+                text = text.replace(call, "");
+            }
+        }
         for token in FORBIDDEN {
             assert!(!text.contains(token), "{name} contains `{token}`");
         }
@@ -89,9 +107,15 @@ fn only_explorer_starts_a_process() {
             calls += text.matches("Command::new").count();
         } else {
             assert!(!text.contains("Command"), "{name} refers to `Command`");
+            // `STORE` allows the disallowed methods on its one writing function.
+            let allowed = usize::from(name == STORE);
             assert!(
                 text.matches("allow(clippy::disallowed").count()
-                    == text.matches("cfg_attr(test, allow(clippy::disallowed").count(),
+                    == text
+                        .matches("cfg_attr(test, allow(clippy::disallowed")
+                        .count()
+                        + allowed
+                    && text.matches("#[allow(clippy::disallowed_methods)]").count() >= allowed,
                 "{name} disables the read-only lints"
             );
         }

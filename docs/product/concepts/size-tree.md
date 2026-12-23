@@ -12,6 +12,9 @@ The result of one scan: folders and files with their sizes, held in memory.
 | Folder | whether the item is a folder |
 | Access denied | the folder could not be read |
 
+After a scan of the [usual suspects](../features/suspects-scan.md) the root is
+"Usual suspects" and each of its items carries its full path.
+
 ## Invariants
 
 - Items are ordered by size, largest first, then by name.

@@ -39,3 +39,10 @@ There is no elevation, and no delete, clean-up or move feature.
 ## Alternatives
 
 Not recorded.
+
+## Amendment · 2026-12-23
+
+The owner allowed one exception: the app may write one file, its own list of
+usual suspects, and nothing else
+([ADR-0008](adr-0008-usual-suspects-list.md),
+[task-0011](../../tasks/task-0011.md)). The rest of the decision stands.

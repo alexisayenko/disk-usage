@@ -27,7 +27,7 @@ A read-only disk usage viewer: scan a drive or folder, browse the size tree, sel
 Things deliberately out of scope. Each line defends an absence.
 
 - No deleting, clean-up, moving or other changes to the file system.
-- No stored settings, logs or caches, and no elevation.
+- No stored settings, logs or caches, and no elevation. The one stored file is the user's list of usual suspects.
 
 ## Open questions
 

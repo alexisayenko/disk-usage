@@ -2,7 +2,7 @@
 
 The user can show a file or folder from the tree in Explorer or Finder.
 
-- Use the row's button, or right-click the name.
+- Right-click the name.
 - The label is "Open in Explorer" on Windows and "Reveal in Finder" on macOS.
 - The item is only selected, never opened or run.
 

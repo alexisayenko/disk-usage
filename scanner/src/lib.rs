@@ -5,7 +5,7 @@
 use std::ffi::OsString;
 use std::fs::{self, Metadata};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 
 use rayon::prelude::*;
@@ -20,6 +20,8 @@ pub struct Node {
     pub files: u64,
     pub is_dir: bool,
     pub denied: bool,
+    /// Why a path given to `scan_list` could not be read.
+    pub problem: Option<io::ErrorKind>,
     pub children: Vec<Node>,
 }
 
@@ -72,18 +74,106 @@ impl std::error::Error for ScanError {}
 pub fn scan(root: &Path, progress: &Progress) -> Result<Node, ScanError> {
     let entries = fs::read_dir(root).map_err(ScanError::Io)?;
     let boundary = Boundary::new(root).map_err(ScanError::Io)?;
-    // Recursion depth follows directory depth, so workers need more than the default stack.
-    let pool = rayon::ThreadPoolBuilder::new()
-        .stack_size(16 * 1024 * 1024)
-        .build()
-        .map_err(|e| ScanError::Io(io::Error::other(e)))?;
     let node =
-        pool.install(|| scan_entries(root.as_os_str().to_owned(), entries, &boundary, progress));
+        pool()?.install(|| scan_entries(root.as_os_str().to_owned(), entries, &boundary, progress));
     if progress.is_cancelled() {
         Err(ScanError::Cancelled)
     } else {
         Ok(node)
     }
+}
+
+/// Scans each of `paths` as its own target, under a root called `name`. Each child of the root is
+/// named by its full path. A path that another one's scan already covers is left out, and one that
+/// cannot be read stays in the tree with its `problem`.
+pub fn scan_list(name: &str, paths: &[PathBuf], progress: &Progress) -> Result<Node, ScanError> {
+    let mut entries: Vec<(PathBuf, &PathBuf)> = paths.iter().map(|p| (real_path(p), p)).collect();
+    // A folder sorts before everything inside it.
+    entries.sort();
+    let scanned = pool()?.install(|| {
+        let mut scanned: Vec<(PathBuf, Node)> = Vec::new();
+        for (real, path) in entries {
+            if progress.is_cancelled() {
+                break;
+            }
+            let covered = scanned.iter().any(|(outer, node)| {
+                real.strip_prefix(outer)
+                    .is_ok_and(|rest| contains(node, rest))
+            });
+            if !covered {
+                scanned.push((real, scan_entry(path, progress)));
+            }
+        }
+        scanned
+    });
+    if progress.is_cancelled() {
+        return Err(ScanError::Cancelled);
+    }
+    let mut root = dir_node(name.into());
+    root.children = scanned.into_iter().map(|(_, node)| node).collect();
+    total(&mut root);
+    Ok(root)
+}
+
+fn pool() -> Result<rayon::ThreadPool, ScanError> {
+    // Recursion depth follows directory depth, so workers need more than the default stack.
+    rayon::ThreadPoolBuilder::new()
+        .stack_size(16 * 1024 * 1024)
+        .build()
+        .map_err(|e| ScanError::Io(io::Error::other(e)))
+}
+
+/// The form of a path used to tell whether one listed path lies inside another.
+fn real_path(path: &Path) -> PathBuf {
+    let linked_file = path.symlink_metadata().is_ok_and(|m| is_link(&m)) && !path.is_dir();
+    let real = match (path.parent(), path.file_name()) {
+        // A linked file is counted as the link, so only its folder is resolved.
+        (Some(parent), Some(name)) if linked_file => parent.canonicalize().map(|p| p.join(name)),
+        _ => path.canonicalize(),
+    };
+    real.unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// Whether the scanned tree holds the item at `rest` below its top.
+fn contains(node: &Node, rest: &Path) -> bool {
+    rest.iter()
+        .try_fold(node, |node, part| {
+            node.children.iter().find(|child| child.name == part)
+        })
+        .is_some()
+}
+
+fn scan_entry(path: &Path, progress: &Progress) -> Node {
+    let name = path.as_os_str().to_owned();
+    read_entry(path, name.clone(), progress).unwrap_or_else(|e| {
+        progress.record_error(&e);
+        Node {
+            is_dir: path.is_dir(),
+            denied: e.kind() == io::ErrorKind::PermissionDenied,
+            problem: Some(e.kind()),
+            ..dir_node(name)
+        }
+    })
+}
+
+fn read_entry(path: &Path, name: OsString, progress: &Progress) -> io::Result<Node> {
+    let meta = path.symlink_metadata()?;
+    let link = is_link(&meta);
+    // A listed link to a folder is opened, as a scan target is.
+    let folder = if link {
+        path.is_dir()
+    } else {
+        is_directory(&meta)
+    };
+    if folder {
+        let entries = fs::read_dir(path)?;
+        let boundary = Boundary::new(path)?;
+        return Ok(scan_entries(name, entries, &boundary, progress));
+    }
+    if link {
+        progress.skipped_links.fetch_add(1, Relaxed);
+    }
+    Ok(file_node(name, &meta, progress))
 }
 
 #[cfg(windows)]
@@ -182,8 +272,29 @@ fn dir_node(name: OsString) -> Node {
         files: 0,
         is_dir: true,
         denied: false,
+        problem: None,
         children: Vec::new(),
     }
+}
+
+fn file_node(name: OsString, meta: &Metadata, progress: &Progress) -> Node {
+    let size = file_size(meta);
+    progress.files.fetch_add(1, Relaxed);
+    progress.bytes.fetch_add(size, Relaxed);
+    Node {
+        size,
+        files: 1,
+        is_dir: false,
+        ..dir_node(name)
+    }
+}
+
+/// Sums a folder's items and orders them by size.
+fn total(node: &mut Node) {
+    node.size = node.children.iter().map(|c| c.size).sum();
+    node.files = node.children.iter().map(|c| c.files).sum();
+    node.children
+        .sort_by(|a, b| b.size.cmp(&a.size).then_with(|| a.name.cmp(&b.name)));
 }
 
 fn scan_dir(path: &Path, name: OsString, boundary: &Boundary, progress: &Progress) -> Node {
@@ -235,17 +346,8 @@ fn scan_entries(
             }
             continue;
         }
-        let size = file_size(&meta);
-        progress.files.fetch_add(1, Relaxed);
-        progress.bytes.fetch_add(size, Relaxed);
-        node.children.push(Node {
-            name: entry.file_name(),
-            size,
-            files: 1,
-            is_dir: false,
-            denied: false,
-            children: Vec::new(),
-        });
+        node.children
+            .push(file_node(entry.file_name(), &meta, progress));
     }
 
     let dirs: Vec<Node> = subdirs
@@ -253,9 +355,6 @@ fn scan_entries(
         .map(|(path, name)| scan_dir(&path, name, boundary, progress))
         .collect();
     node.children.extend(dirs);
-    node.size = node.children.iter().map(|c| c.size).sum();
-    node.files = node.children.iter().map(|c| c.files).sum();
-    node.children
-        .sort_by(|a, b| b.size.cmp(&a.size).then_with(|| a.name.cmp(&b.name)));
+    total(&mut node);
     node
 }

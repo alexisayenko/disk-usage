@@ -75,4 +75,6 @@ compliance, attribution) live in
 [`../business/compliance.md`](../business/compliance.md), not here.
 
 - **Strictly read-only (see [`../../CLAUDE.md`](../../CLAUDE.md#read-only-rule)).**
-- **No stored settings, logs or caches, and no elevation.**
+- **No stored settings, logs or caches, and no elevation.** The one stored
+  file is the user's list of usual suspects
+  ([ADR-0008](../tech/decisions/adr-0008-usual-suspects-list.md)).

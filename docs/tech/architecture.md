@@ -1,6 +1,8 @@
 # Architecture
 
-One desktop process, built from a Cargo workspace of two crates.
+One desktop process, built from a Cargo workspace of two crates. The app reads
+a disk's total and free space with the `fs4` crate, as the standard library has
+no call for it.
 
 ## Parts
 
@@ -10,6 +12,7 @@ One desktop process, built from a Cargo workspace of two crates.
 | `app/src/main.rs` | window, toolbar, size tree, drive list |
 | `app/src/browser.rs` | in-app folder picker |
 | `app/src/explorer.rs` | reveal in Explorer or Finder |
+| `app/src/suspects.rs` | the usual suspects list, the one written file |
 | `scanner/tests/readonly_guard.rs` | guards the read-only rule |
 
 ## Scan data flow
@@ -22,6 +25,10 @@ One desktop process, built from a Cargo workspace of two crates.
    scan runs.
 4. The result comes back over a channel: the whole tree, or "cancelled" or an
    error. A cancelled scan returns no partial tree.
+
+A scan of the usual suspects calls `scanner::scan_list` instead. It scans each
+path as its own target, in order of resolved path, and leaves out one that an
+earlier tree already holds, so nothing is counted twice.
 
 The tree is held in memory only. Children are sorted by size, then name.
 
