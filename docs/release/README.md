@@ -7,9 +7,10 @@ release 1 is the first public release).
 ## What lives here
 
 - **Launch checklist** — the release's checklist task, linked from
-  here: none. [v0.1.0](https://github.com/alexisayenko/disk-usage/releases/tag/v0.1.0)
+  here: [task-0012](../tasks/task-0012.md) for v0.2.0 (macOS only, by hand).
+  [v0.1.0](https://github.com/alexisayenko/disk-usage/releases/tag/v0.1.0)
   (2026-12-23, unsigned Windows executable) was published on GitHub without one.
-  No further release and no store release is planned.
+  No store release is planned.
 - [`app-store-metadata.md`](app-store-metadata.md) — draft of the
   store listing fields.
 - [`legal-draft.md`](legal-draft.md) — drafts of the privacy,

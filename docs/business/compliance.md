@@ -22,5 +22,6 @@ policy*.
 
 ## Other obligations (open)
 
-- Third-party notices for distributed builds: open.
+- Third-party notices for distributed builds: the v0.2.0 archive carries them;
+  the v0.1.0 executable has none.
 - The project's own [`LICENSE`](../../LICENSE) reserves all rights.

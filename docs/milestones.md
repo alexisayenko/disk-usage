@@ -14,6 +14,9 @@ One bullet per event: ISO date, an em dash, what happened in a
 sentence or two, and a link to the task or artifact that carries
 the detail. Newest first; several events on one date are fine.
 
+- 2026-12-23 — [v0.2.0](https://github.com/alexisayenko/disk-usage/releases/tag/v0.2.0):
+  the first macOS build (Apple silicon, unsigned), with usual suspects and row
+  selection ([task-0012](tasks/task-0012.md)).
 - 2026-12-23 — Public GitHub repository and first release,
   [v0.1.0](https://github.com/alexisayenko/disk-usage/releases/tag/v0.1.0):
   an unsigned Windows 11 (x64) executable.
