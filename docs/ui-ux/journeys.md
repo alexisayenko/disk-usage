@@ -1,0 +1,21 @@
+# Journeys
+
+Multi-screen paths — onboarding, first-add → save, recovery
+flows. One section per journey while the list is short.
+
+Starts as this flat file. Extracts to `journeys/<journey>.md` when
+journeys accrue their own branch tables, screen-by-screen notes,
+or open questions — see
+[`../README.md#section-file-folder`](../README.md#section-file-folder).
+
+For the journey concept and how it relates to screens, see
+[`README.md`](README.md).
+
+## Scan and inspect
+
+From app start to seeing what takes up space.
+
+- **Entry:** Launch the app.
+- **Screens (in order):** Main window; "Choose folder" picker when used (no screen files written yet).
+- **Branches:** Type a path or pick a drive instead of using the picker; "Cancel" stops a running scan.
+- **Exit / success:** Size tree shown; an item can be selected with "Open in Explorer".

@@ -1,0 +1,30 @@
+# The application is strictly read-only. See CLAUDE.md before changing this list.
+disallowed-methods = [
+    "std::fs::remove_file",
+    "std::fs::remove_dir",
+    "std::fs::remove_dir_all",
+    "std::fs::write",
+    "std::fs::rename",
+    "std::fs::copy",
+    "std::fs::create_dir",
+    "std::fs::create_dir_all",
+    "std::fs::hard_link",
+    "std::fs::set_permissions",
+    "std::fs::File::create",
+    "std::fs::File::create_new",
+    "std::fs::File::options",
+    "std::fs::File::set_len",
+    "std::fs::File::set_permissions",
+    "std::fs::File::set_times",
+    "std::fs::File::set_modified",
+    "std::fs::OpenOptions::new",
+    "std::os::windows::fs::symlink_file",
+    "std::os::windows::fs::symlink_dir",
+    "std::process::Command::new",
+]
+disallowed-types = [
+    "std::fs::File",
+    "std::fs::OpenOptions",
+    "std::fs::DirBuilder",
+    "std::process::Command",
+]
