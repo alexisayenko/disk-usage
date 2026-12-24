@@ -22,6 +22,7 @@ policy*.
 
 ## Other obligations (open)
 
-- Third-party notices for distributed builds: the v0.2.0 archive carries them;
-  the v0.1.0 executable has none.
+- Third-party notices for distributed builds: both v0.2.0 archives carry them;
+  the v0.1.0 executable has none. Some packages ship no license file, so the
+  standard Apache-2.0 and Boost texts were appended to the license file.
 - The project's own [`LICENSE`](../../LICENSE) reserves all rights.

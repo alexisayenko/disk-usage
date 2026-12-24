@@ -43,7 +43,7 @@ Rust (MSVC toolchain on Windows) with eframe/egui and rayon, as a Cargo
 workspace: `scanner` (parallel directory scanner library) and `app` (desktop UI,
 package `disk-usage`). Deploy target: a local `target\release\disk-usage.exe` on
 Windows or `target/release/disk-usage` on macOS; no release pipeline yet. The
-v0.1.0 GitHub release has a Windows executable.
+v0.2.0 GitHub release has Windows x64 and macOS arm64 builds.
 
 ## Project-meta
 

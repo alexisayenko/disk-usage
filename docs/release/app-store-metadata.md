@@ -1,6 +1,6 @@
 # App store metadata
 
-Draft of a store listing (n/a until a store release is decided; v0.1.0 is on
+Draft of a store listing (n/a until a store release is decided; builds are on
 GitHub Releases only). Re-verify against the submitted build.
 
 ## Listing

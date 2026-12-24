@@ -7,8 +7,9 @@ A small TreeSize-like viewer for Windows 11 and macOS, written in Rust with egui
 - `scanner`: parallel directory scanner library.
 - `app`: desktop UI (package `disk-usage`).
 
-[Release v0.1.0](https://github.com/alexisayenko/disk-usage/releases/tag/v0.1.0)
-has an unsigned Windows 11 (x64) executable. There is no macOS download.
+[Release v0.2.0](https://github.com/alexisayenko/disk-usage/releases/tag/v0.2.0)
+has unsigned builds for Windows (x64, `disk-usage-0.2.0-windows-x64.zip`) and
+macOS (Apple silicon, tar.gz).
 
 ## Build
 
