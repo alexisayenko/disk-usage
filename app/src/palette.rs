@@ -11,6 +11,8 @@ pub struct Palette {
     pub field: Color32,
     pub stripe: Color32,
     pub hover: Color32,
+    /// The row under the pointer in a menu.
+    pub menu_hover: Color32,
     pub selected: Color32,
     pub button: Color32,
     pub track: Color32,
@@ -35,6 +37,7 @@ pub const DARK: Palette = Palette {
     field: hex(0x1d2025),
     stripe: hex(0x2b3038),
     hover: hex(0x323842),
+    menu_hover: hex(0x353b45),
     selected: hex(0x3e4451),
     button: hex(0x353b45),
     track: hex(0x1d2025),
@@ -55,6 +58,7 @@ pub const LIGHT: Palette = Palette {
     field: hex(0xf8f9fb),
     stripe: hex(0xe7ebf1),
     hover: hex(0xdfe4ed),
+    menu_hover: hex(0xd3dce9),
     selected: hex(0xc6d4e6),
     button: hex(0xd8dee9),
     track: hex(0xd3dae6),
@@ -78,6 +82,13 @@ pub fn of(visuals: &egui::Visuals) -> &'static Palette {
 }
 
 fn visuals(mut visuals: egui::Visuals, p: &Palette) -> egui::Visuals {
+    visuals.menu_corner_radius = egui::CornerRadius::same(8);
+    visuals.popup_shadow = egui::Shadow {
+        offset: [0, 4],
+        blur: 16,
+        spread: 0,
+        color: Color32::from_black_alpha(if visuals.dark_mode { 80 } else { 28 }),
+    };
     visuals.panel_fill = p.background;
     visuals.window_fill = p.chrome;
     visuals.window_stroke = Stroke::new(1.0_f32, p.border);
@@ -131,6 +142,7 @@ mod tests {
                     assert!(contrast(text, background) >= 4.5);
                 }
             }
+            assert!(contrast(p.strong, p.menu_hover) >= 4.5);
             assert!(contrast(p.stripe, p.background) < 1.1);
             assert!(contrast(p.on_primary, p.primary) >= 4.5);
         }

@@ -29,6 +29,15 @@ fn rejects_relative_paths() {
 }
 
 #[test]
-fn the_opened_address_is_fixed() {
-    assert_eq!(REPOSITORY, "https://github.com/alexisayenko/disk-usage");
+fn the_opened_addresses_are_fixed() {
+    let links = [Link::Repository, Link::OneDark, Link::Nord];
+    let addresses = [
+        "https://github.com/alexisayenko/disk-usage",
+        "https://github.com/atom/one-dark-syntax",
+        "https://www.nordtheme.com/docs/colors-and-palettes",
+    ];
+    assert_eq!(links.map(Link::address), addresses);
+    // A fourth address needs a new decision (ADR-0013).
+    let source = include_str!("../explorer.rs");
+    assert_eq!(source.matches("://").count(), addresses.len());
 }

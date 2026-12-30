@@ -2,8 +2,8 @@
 
 The user can pick the drive or folder to scan.
 
-- Pick from "Drive", type a path, or use "Choose folder...".
-- The picker shows the current path, "Up", "Select this folder" and the
+- Pick from "Drives", type a path, or use "Choose folder…".
+- The picker shows the current path, "Up", "Choose this folder" and the
   subfolders; picking a folder does not start a scan.
 - The choice is locked while a scan runs.
 

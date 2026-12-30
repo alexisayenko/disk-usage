@@ -11,7 +11,7 @@ The user can open and close folders to find what takes up space.
 - Shift-click selects a range of rows; Cmd-click (Ctrl-click on Windows)
   adds or removes one. Shift with Up or Down extends the range.
 - With several rows selected, a bar at the bottom shows their total size and
-  its share of the scan and of the disk. A row inside a selected folder is not
+  its share of the scan ("% of scan") and of the disk. A row inside a selected folder is not
   added twice, and rows hidden by closing a folder are deselected.
 - Up and Down move the selection. Right opens a folder, then steps into it;
   Left closes it, then steps to its parent.

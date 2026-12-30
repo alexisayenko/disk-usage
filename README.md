@@ -53,8 +53,9 @@ It and its `disk-usage` folder are written only when the user adds or removes an
 ([ADR-0008](docs/tech/decisions/adr-0008-usual-suspects-list.md)). "Open in Explorer" only selects the
 item (`explorer.exe /select`); it never opens or runs it. On macOS, "Reveal in Finder" likewise only
 reveals it (`/usr/bin/open -R`). The only other thing started is the
-default browser, when you click the repository link in About: it opens that one fixed address
-([ADR-0011](docs/tech/decisions/adr-0011-open-repository-link.md)). Folders are chosen with an in-app picker, because the native Windows
+default browser, when you click a link in About: it opens one of three fixed addresses, the
+repository and the sites of the two themes
+([ADR-0013](docs/tech/decisions/adr-0013-three-fixed-web-addresses.md)). Folders are chosen with an in-app picker, because the native Windows
 dialog can modify files.
 
 Enforced by `clippy.toml`, `deny` and `forbid(unsafe_code)` attributes, and the tests in
@@ -74,7 +75,8 @@ keep its own cache, and Explorer is a separate program with full file operations
   and firmlinked folders such as `/Users` are counted once.
 - Junctions, directory symlinks and other directory reparse points are never entered. This can
   include cloud-synced folders such as OneDrive. Symlinks are not followed on macOS either.
-- Folders that cannot be read are counted and reported.
+- Items that cannot be opened are counted and reported. The exact text of an error is behind
+  "Details"; it is kept in memory only.
 
 ## Structure
 

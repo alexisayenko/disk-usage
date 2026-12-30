@@ -64,7 +64,7 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 | SM-02 | Type the path of `T` in the path field, click "Scan". | Tree with the root expanded; rows sorted by size, largest first. Disk line, usage bar and status bar appear. | [ ] |
 | SM-03 | Click the triangle of `big`, click it again. | It opens to `a.bin` (66.7%) and `b.bin` (33.3%), then closes. | [ ] |
 | SM-04 | Click `big`, Ctrl-click `small`. | Both rows highlighted; status bar shows "2 selected:" with total size and shares. | [ ] |
-| SM-05 | Right-click the name `small`, choose "Copy full path to clipboard", paste in a text editor. | The full path of `small`, no quotes, no trailing separator. | [ ] |
+| SM-05 | Right-click the name `small`, choose "Copy full path", paste in a text editor. | The full path of `small`, no quotes, no trailing separator. | [ ] |
 | SM-06 | Right-click `big`, "Open in Explorer". | Explorer opens with `big` selected, not entered. | [ ] |
 | SM-07 | Right-click `big`, "Add to usual suspects", then click "Scan suspects". | `big` is in the panel; tree root "Usual suspects" holds a row with its full path. | [ ] |
 | SM-08 | In the menu (three lines, top right) choose "Light", then "Dark", then "About"; press Esc. | The theme changes at once and the menu closes each time; About opens and closes. | [ ] |
@@ -73,25 +73,25 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 
 | ID | Steps | Expected result | Pass |
 | --- | --- | --- | --- |
-| CH-01 | Open "Drive", pick another drive. | The path field shows its root; no scan starts. | [ ] |
+| CH-01 | Open "Drives", pick another drive. | The path field shows its root; no scan starts. | [ ] |
 | CH-02 | Clear the path field, then type a relative path such as `abc`. | "Scan" is disabled both times. | [ ] |
-| CH-03 | With `T` as target, click "Choose folder...". | Window "Choose folder" shows `T`, its subfolders in path order, no files and no `link`. | [ ] |
+| CH-03 | With `T` as target, click "Choose folder…". | Window "Choose folder" shows `T`, its subfolders in path order, no files and no `link`. | [ ] |
 | CH-04 | Click a subfolder, then "Up" repeatedly. | The path follows; "Up" is disabled at the drive root. | [ ] |
-| CH-05 | Open a folder and click "Select this folder". | The picker closes, the path field shows the folder, no scan starts. | [ ] |
+| CH-05 | Open a folder and click "Choose this folder". | The picker closes, the path field shows the folder, no scan starts. | [ ] |
 | CH-06 | Open the picker, navigate, close it with its close button. | The target is unchanged. | [ ] |
-| CH-07 | In the picker, open `denied`. | A read error is shown; "Up" still works. | [ ] |
+| CH-07 | In the picker, open `denied`. | A read error with "Details" is shown; "Up" still works. | [ ] |
 | CH-08 | With the picker open, click "Scan". | The picker closes and the scan starts. | [ ] |
 
 ## Scan and cancel
 
 | ID | Steps | Expected result | Pass |
 | --- | --- | --- | --- |
-| SC-01 | Scan a whole system drive. | Spinner with "Scanning: N folders, N files, size, N denied" keeps updating; the window stays responsive. | [ ] |
-| SC-02 | During that scan, try "Drive", the path field, "Choose folder...", "Scan" and "Scan suspects". | All are disabled; "Cancel" is shown. | [ ] |
+| SC-01 | Scan a whole system drive. | Spinner with "Scanning: N folders, N files, size" and, once there are any, "N items couldn't be opened" keeps updating; the window stays responsive. | [ ] |
+| SC-02 | During that scan, try "Drives", the path field, "Choose folder…", "Scan" and "Scan suspects". | All are disabled; "Cancel" is shown. | [ ] |
 | SC-03 | Click "Cancel". | "Scan cancelled" at once, no partial tree, no status bar; controls are enabled. | [ ] |
 | SC-04 | Cancel a scan, then immediately scan `T`. | The result of `T` only. | [ ] |
 | SC-05 | Scan `T`, then scan another folder. | The old tree and selection are cleared as the new scan starts. | [ ] |
-| SC-06 | Scan `T` and read the status bar. | "Scanned: 15.0 MB in 4 files", a time, "Access denied: 1", "Links not followed: 1", "Other errors: 0" (macOS: 5 files). | [ ] |
+| SC-06 | Scan `T` and read the status bar. | "Scanned: 15.0 MB in 4 files", a time, "1 item couldn't be opened · 1 link skipped", no "other errors" (macOS: 5 files). | [ ] |
 
 ## Tree browse and expand
 
@@ -120,10 +120,10 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 
 | ID | Steps | Expected result | Pass |
 | --- | --- | --- | --- |
-| CM-01 | Right-click a file name, then a folder name. | Menu: "Open in Explorer", "Copy full path to clipboard", "Add to usual suspects". | [ ] |
+| CM-01 | Right-click a file name, then a folder name. | Menu: "Open in Explorer", "Copy full path", "Add to usual suspects", in the same style as the toolbar menu. | [ ] |
 | CM-02 | Select two rows, right-click a third. | Only the third is selected. | [ ] |
 | CM-03 | Select two rows, right-click one of them, "Add to usual suspects". | The selection stays; both appear in the panel. | [ ] |
-| CM-04 | With two rows selected, right-click one, "Copy full path to clipboard". | Only the right-clicked row's path is copied. | [ ] |
+| CM-04 | With two rows selected, right-click one, "Copy full path". | Only the right-clicked row's path is copied. | [ ] |
 | CM-05 | "Open in Explorer" on `a.bin`, and on a name with spaces. | Explorer selects the item; the file is not opened or run. | [ ] |
 
 ## Usual suspects
@@ -140,14 +140,14 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 | US-08 | Add `denied` from a scan of `T`, scan suspects. | Its row says "(access denied)", muted. | [ ] |
 | US-09 | Right-click a panel entry, "Remove". | It leaves the list and stays removed after a restart; the item on disk is untouched. | [ ] |
 | US-10 | Drag the panel's edge. | It resizes within limits; long names and paths end in an ellipsis. | [ ] |
-| US-11 | Close the app, add the line `abc` to `suspects.txt`, start the app. | "Cannot read ..." in the panel; the file is not overwritten. Remove the line afterwards. | [ ] |
+| US-11 | Close the app, add the line `abc` to `suspects.txt`, start the app. | "Couldn't read the usual suspects list." in the panel; "Details" gives the file and the cause; the file is not overwritten. Remove the line afterwards. | [ ] |
 
 ## Usage bar and unseen space
 
 | ID | Steps | Expected result | Pass |
 | --- | --- | --- | --- |
-| UB-01 | Scan `T` and compare the line with the drive's properties. | "Disk Usage: U GB (P%) out of T GB total. Giving F GB free (Q%)", free part green; U + F = T, P + Q = 100; bar filled to P. | [ ] |
-| UB-02 | Scan a whole drive that has unreadable system data. | "· N GB of used space not seen by the scan" if at least 1 GB and 1% of used; its tooltip lists possible causes. | [ ] |
+| UB-01 | Scan `T` and compare the line with the drive's properties. | "Disk Usage: U GB (P%) out of T GB total. F GB free (Q%)", free part green; U + F = T, P + Q = 100; bar filled to P. | [ ] |
+| UB-02 | Scan a whole drive that has unreadable system data. | "· N GB couldn't be scanned" if at least 1 GB and 1% of used; its tooltip lists possible causes. | [ ] |
 | UB-03 | Scan a folder, not a whole drive. | No unseen-space note. | [ ] |
 
 ## Themes, About and window
@@ -157,10 +157,13 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 | TA-01 | With a tree shown, choose "Light" and "Dark" in the menu. | All panels change; text, bars, selection and muted rows stay readable. | [ ] |
 | TA-02 | Choose "System" and change the OS theme. | The app follows. | [ ] |
 | TA-03 | Choose a theme, restart. | "System" is selected again. | [ ] |
-| TA-04 | Open "About". | Version, read-only statement, author, license, credits, disclaimer and repository address. | [ ] |
+| TA-04 | Open "About". | Version, read-only statement, author, license, "Built with", "AI" with the model names, themes, disclaimer and repository address. | [ ] |
 | TA-05 | Hover over the copy icon beside the link, click it, paste. | Tooltip "Copy link"; the icon turns into a check mark with tooltip "Copied"; the repository address is pasted; no browser opens. | [ ] |
 | TA-07 | Click the repository link in About. | The default browser opens the repository page. | [ ] |
-| TA-08 | Hover over the menu button, then open the menu. | Tooltip "Menu"; the current theme is marked. | [ ] |
+| TA-10 | Hover over "One Dark" and "Nord Snow Storm" in About, then click them. | The tooltip gives the address; the browser opens the site of that theme. | [ ] |
+| TA-11 | Click "MIT" in About, select some text, press Esc twice. | The full license text shows; the first Esc returns to About, the second closes it. "Back" also returns. | [ ] |
+| TA-08 | Hover over the menu button, then open the menu. | Tooltip "Menu"; the menu is aligned to the button, inside the window; the current theme has a check mark. | [ ] |
+| TA-12 | Open the menu, press Tab until "Dark" has a ring, press Enter. Open it again, press Esc; open it again, click elsewhere. | The theme changes and the menu closes; it closes both other times without a change. | [ ] |
 | TA-09 | Hover over "?" beside "Usual suspects", then click it, then click elsewhere. | The explanation shows on hover, stays after the click and closes on the outside click. | [ ] |
 | TA-06 | Close About with "Close", with Esc and by clicking outside. | All three close it. Arrow keys do not move the tree while it is open. | [ ] |
 | WI-01 | Shrink the window as far as it goes. | It stops at 880 x 420; toolbar, columns and status bar do not overlap. | [ ] |
@@ -175,8 +178,9 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 | ED-01 | Open `long` at the minimum window width. | The name ends in an ellipsis and does not cross into "Size". | [ ] |
 | ED-02 | "Copy full path" on the long name. | The complete path. | [ ] |
 | ED-03 | Look at `denied` after scanning `T`. | Muted, "(access denied)", 0 B; the rest is scanned. No elevation prompt. | [ ] |
-| ED-04 | Scan `denied` itself. | "Cannot scan: ..." in the middle of the window. | [ ] |
+| ED-04 | Scan `denied` itself. | "Cannot scan: ..." with "Details" in the middle of the window. | [ ] |
 | ED-05 | Scan a path that does not exist. | "Cannot scan: ..."; the app stays usable. | [ ] |
+| ED-09 | Click "Details" there, then the copy icon, paste; then press Esc and scan `T`. | Version, system, scanned path and exact error, in the window and in the pasted text; the icon turns into a check mark; the new scan clears the error. | [ ] |
 | ED-06 | Look for `link` in the tree of `T`. | Not listed on Windows; its target is counted once, under `big`. | [ ] |
 | ED-07 | Scan `T\link` itself. | The link is followed and `a.bin` and `b.bin` are shown. | [ ] |
 | ED-08 | Scan `T`, delete a temporary file in it, then "Open in Explorer" on its row. | No crash; the tree is unchanged. | [ ] |

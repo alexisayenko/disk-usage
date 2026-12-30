@@ -14,7 +14,7 @@ lists folders. No native file dialog is used on either platform.
 
 ## Consequences
 
-- The picker has "Up", a folder list and "Select this folder"; it cannot
+- The picker has "Up", a folder list and "Choose this folder"; it cannot
   create or change anything.
 - Links to folders are not listed.
 - The guard test rejects the `rfd` crate.

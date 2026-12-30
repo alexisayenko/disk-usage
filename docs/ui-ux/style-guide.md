@@ -51,16 +51,31 @@ rationale per rule so future-us can revisit.
 
 - Popup dismissal: the "Choose folder" window has a close button; the About
   window closes with "Close", Esc or a click outside.
-- The toolbar menu closes after a choice.
+- The toolbar menu closes after a choice, Esc or a click outside.
+- An error notice has a "Details" button that shows the exact error.
 - Tabs: n/a.
 - Gestures: right-click a name for "Open in Explorer" ("Reveal in Finder" on
   macOS).
 
+### Menus
+
+All menus take their look from `app/src/menu.rs`.
+
+- Rows are 30 high and fill the menu, with a rounded highlight under the pointer
+  and a ring on keyboard focus.
+- The current choice has a check mark in a column of its own; all texts of the
+  menu start at the same place.
+- Small muted headings, a thin inset separator, 8 px corners, a soft shadow.
+- The toolbar menu is 190 wide and hangs 6 below its button, aligned to the
+  button's right edge.
+
 ### Voice & copy
 
 - Tone: plain and neutral, English.
-- Say only what is known, e.g. "not seen by the scan", not "no access".
-- Sentence case.
+- Say only what is known, e.g. "couldn't be scanned", not "no access".
+- Sentence case. Contractions are fine: "couldn't".
+- Leave out counts that are zero, and use the singular for one.
+- "…", not three dots.
 - Error messages state what failed, e.g. "Cannot scan: ...".
 
 ## Open questions

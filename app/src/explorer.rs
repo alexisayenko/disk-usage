@@ -32,8 +32,23 @@ fn reveal_arguments(path: &Path) -> Option<[&OsStr; 2]> {
         .then(|| [OsStr::new("-R"), path.as_os_str()])
 }
 
-/// The one web address this application opens (ADR-0011).
-pub const REPOSITORY: &str = "https://github.com/alexisayenko/disk-usage";
+/// The only web addresses this application opens (ADR-0011, ADR-0013).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Link {
+    Repository,
+    OneDark,
+    Nord,
+}
+
+impl Link {
+    pub const fn address(self) -> &'static str {
+        match self {
+            Self::Repository => "https://github.com/alexisayenko/disk-usage",
+            Self::OneDark => "https://github.com/atom/one-dark-syntax",
+            Self::Nord => "https://www.nordtheme.com/docs/colors-and-palettes",
+        }
+    }
+}
 
 /// Shows the item selected in Explorer or Finder.
 pub fn reveal(path: &Path) -> io::Result<()> {
@@ -49,13 +64,13 @@ pub fn reveal(path: &Path) -> io::Result<()> {
     }
 }
 
-/// Opens `REPOSITORY` in the default browser. It takes no argument, so nothing else can be opened.
-pub fn open_repository() -> io::Result<()> {
+/// Opens a link in the default browser. It takes no string, so no other address can be opened.
+pub fn open(link: Link) -> io::Result<()> {
     #[cfg(windows)]
     let program = explorer()?;
     #[cfg(target_os = "macos")]
     let program = std::path::PathBuf::from(OPEN);
-    launch(&program, &[OsStr::new(REPOSITORY)])
+    launch(&program, &[OsStr::new(link.address())])
 }
 
 #[cfg(windows)]

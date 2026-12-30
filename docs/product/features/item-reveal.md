@@ -5,7 +5,7 @@ The user can show a file or folder from the tree in Explorer or Finder.
 - Right-click the name.
 - The label is "Open in Explorer" on Windows and "Reveal in Finder" on macOS.
 - The item is only selected, never opened or run.
-- "Copy full path to clipboard" in the same menu copies the path of the
+- "Copy full path" in the same menu copies the path of the
   right-clicked row, without quotes.
 
 Concept: [size tree](../concepts/size-tree.md). Screen:

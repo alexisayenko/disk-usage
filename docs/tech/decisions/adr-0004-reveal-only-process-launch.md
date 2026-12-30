@@ -3,8 +3,9 @@
 Status: Accepted · 2026-12-23 · Task: none; macOS part
 [task-0001](../../tasks/task-0001.md)
 
-[ADR-0011](adr-0011-open-repository-link.md) adds one launch: the repository
-address from the About window.
+[ADR-0011](adr-0011-open-repository-link.md) and
+[ADR-0013](adr-0013-three-fixed-web-addresses.md) add three fixed web addresses,
+opened from the About window.
 
 ## Context
 

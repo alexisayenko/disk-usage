@@ -3,7 +3,7 @@
 The user can choose how the window looks.
 
 - "Light", "Dark" or "System" under "Theme" in the menu at the right end of
-  the toolbar; the current one is marked. "System" follows the operating system
+  the toolbar; the current one has a check mark. "System" follows the operating system
   and is the default.
 - The choice is not saved; the next start uses "System" again.
 
@@ -13,3 +13,4 @@ Screen: [main window](../../ui-ux/screens/main-window.md). Decision:
 ## Related tasks
 
 - [task-0015](../../tasks/task-0015.md) — first version.
+- [task-0019](../../tasks/task-0019.md) — new look of the menu.

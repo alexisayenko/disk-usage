@@ -5,10 +5,12 @@ use std::path::PathBuf;
 
 use eframe::egui;
 
+use crate::details::{self, Problem};
+
 pub struct Browser {
     dir: PathBuf,
     folders: Vec<PathBuf>,
-    error: Option<String>,
+    error: Option<Problem>,
 }
 
 pub enum Outcome {
@@ -40,7 +42,10 @@ impl Browser {
                     .collect();
                 self.folders.sort();
             }
-            Err(e) => self.error = Some(e.to_string()),
+            Err(e) => {
+                let (text, folder) = (e.to_string(), dir.display().to_string());
+                self.error = Some(Problem::new(text.clone(), "Folder", &folder, &text));
+            }
         }
         self.dir = dir;
     }
@@ -62,12 +67,12 @@ impl Browser {
                     {
                         next = self.dir.parent().map(PathBuf::from);
                     }
-                    if ui.button("Select this folder").clicked() {
+                    if ui.button("Choose this folder").clicked() {
                         outcome = Outcome::Picked(self.dir.clone());
                     }
                 });
                 if let Some(error) = &self.error {
-                    ui.label(error);
+                    details::notice(ui, error);
                 }
                 ui.separator();
                 let height = ui.spacing().interact_size.y;

@@ -5,8 +5,11 @@
 
 mod about;
 mod browser;
+mod capture;
+mod details;
 mod explorer;
 mod icon;
+mod menu;
 mod palette;
 mod style;
 mod suspects;
@@ -24,6 +27,8 @@ use eframe::egui::{self, pos2, vec2, Align2, Rect};
 use scanner::{Node, Progress, ScanError};
 
 use browser::{Browser, Outcome};
+use capture::Stopped;
+use details::Problem;
 use suspects::Store;
 use table::{Columns, ROW_HEIGHT};
 
@@ -33,6 +38,9 @@ const SUSPECTS: &str = "Usual suspects";
 const SUSPECTS_HELP: &str = "Folders and files you check first when space runs out. Right-click a \
     name in the tree to add one, then scan them without scanning the whole drive.";
 
+/// The id of the toolbar's menu.
+const MENU: &str = "toolbar menu";
+
 /// The choices of the theme switch, in reading order.
 const THEMES: [(egui::ThemePreference, &str); 3] = [
     (egui::ThemePreference::Light, "Light"),
@@ -41,6 +49,7 @@ const THEMES: [(egui::ThemePreference, &str); 3] = [
 ];
 
 fn main() -> eframe::Result {
+    capture::remember_panics();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1000.0, 700.0])
@@ -86,8 +95,10 @@ fn drives() -> Vec<PathBuf> {
 
 struct Scan {
     progress: Arc<Progress>,
-    result: Receiver<Result<Node, ScanError>>,
+    result: Receiver<Result<Node, Stopped>>,
     started: Instant,
+    /// The scanned path or paths, for the details of an error.
+    target: String,
     /// How many paths are scanned, for a scan of the usual suspects.
     listed: Option<usize>,
 }
@@ -192,13 +203,15 @@ struct App {
     /// The used space of a scanned drive that the scan did not see.
     unseen: Option<String>,
     /// A failure that leaves the results on screen.
-    notice: Option<String>,
+    notice: Option<Problem>,
+    /// Why the last scan stopped.
+    failure: Option<Problem>,
     /// Whether the About window is up, and the icon it shows once loaded.
     about: bool,
     icon: Option<egui::TextureHandle>,
     store: Option<Store>,
     suspects: Vec<PathBuf>,
-    suspects_error: Option<String>,
+    suspects_error: Option<Problem>,
 }
 
 impl App {
@@ -219,6 +232,7 @@ impl App {
             status: "Pick a drive or folder, then press Scan.".into(),
             unseen: None,
             notice: None,
+            failure: None,
             about: false,
             icon: None,
             store: Store::user(),
@@ -236,7 +250,8 @@ impl App {
         operation: impl FnOnce(&Store) -> io::Result<Vec<PathBuf>>,
     ) {
         let Some(store) = &self.store else {
-            self.suspects_error = Some("There is no config folder for the list.".into());
+            let text = "There is no config folder for the list.";
+            self.suspects_error = Some(Problem::new(text.into(), "Action", action, text));
             return;
         };
         match operation(store) {
@@ -245,20 +260,25 @@ impl App {
                 self.suspects_error = None;
             }
             Err(e) => {
-                let file = store.file();
-                self.suspects_error = Some(format!("Cannot {action} {}: {e}", file.display()));
+                let file = store.file().display().to_string();
+                let text = format!("Couldn't {action} the usual suspects list.");
+                self.suspects_error = Some(Problem::new(text, "File", &file, &e.to_string()));
             }
         }
     }
 
     fn start_scan(&mut self, ctx: &egui::Context) {
         let target = self.target.clone();
-        self.start(ctx, None, move |progress| scanner::scan(&target, progress));
+        let name = target.display().to_string();
+        self.start(ctx, name, None, move |progress| {
+            scanner::scan(&target, progress)
+        });
     }
 
     fn start_suspects_scan(&mut self, ctx: &egui::Context) {
         let paths = self.suspects.clone();
-        self.start(ctx, Some(paths.len()), move |progress| {
+        let names: Vec<_> = paths.iter().map(|p| p.display().to_string()).collect();
+        self.start(ctx, names.join(", "), Some(paths.len()), move |progress| {
             scanner::scan_list(SUSPECTS, &paths, progress)
         });
     }
@@ -266,6 +286,7 @@ impl App {
     fn start(
         &mut self,
         ctx: &egui::Context,
+        target: String,
         listed: Option<usize>,
         work: impl FnOnce(&Progress) -> Result<Node, ScanError> + Send + 'static,
     ) {
@@ -274,7 +295,7 @@ impl App {
         let worker_progress = progress.clone();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let _ = sender.send(work(&worker_progress));
+            let _ = sender.send(capture::run(|| work(&worker_progress)));
             ctx.request_repaint();
         });
         self.tree = None;
@@ -284,10 +305,12 @@ impl App {
         self.disk = None;
         self.unseen = None;
         self.notice = None;
+        self.failure = None;
         self.scan = Some(Scan {
             progress,
             result,
             started: Instant::now(),
+            target,
             listed,
         });
     }
@@ -299,11 +322,9 @@ impl App {
         let outcome = match scan.result.try_recv() {
             Ok(outcome) => outcome,
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => {
-                self.status = "Scan failed unexpectedly.".into();
-                self.scan = None;
-                return;
-            }
+            Err(TryRecvError::Disconnected) => Err(Stopped::Panic(
+                "The scan thread ended without a result.".into(),
+            )),
         };
         match outcome {
             Ok(tree) => {
@@ -334,7 +355,12 @@ impl App {
                 self.expanded = HashSet::from([Vec::new()]);
                 self.rebuild_rows();
             }
-            Err(e) => self.status = e.to_string(),
+            Err(stopped) => {
+                self.failure = stopped.problem(&scan.target);
+                if self.failure.is_none() {
+                    self.status = ScanError::Cancelled.to_string();
+                }
+            }
         }
         self.scan = None;
     }
@@ -363,13 +389,13 @@ impl App {
             let p = &scan.progress;
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label(format!(
-                    "Scanning: {} folders, {}, {}, {} denied",
-                    format_count(p.dirs.load(Relaxed)),
-                    format_files(p.files.load(Relaxed)),
+                let mut parts = vec![
+                    format_number(p.dirs.load(Relaxed), "folder"),
+                    format_number(p.files.load(Relaxed), "file"),
                     format_size(p.bytes.load(Relaxed)),
-                    format_count(p.denied.load(Relaxed)),
-                ));
+                ];
+                parts.extend(unopened(p.denied.load(Relaxed)));
+                ui.label(format!("Scanning: {}", parts.join(", ")));
             });
         } else if self.tree.is_some() {
             self.usage(ui);
@@ -378,7 +404,7 @@ impl App {
 
     fn drive_picker(&mut self, ui: &mut egui::Ui) {
         egui::ComboBox::from_id_salt("drive")
-            .selected_text("Drive")
+            .selected_text("Drives")
             .width(70.0)
             .show_ui(ui, |ui| {
                 for drive in &self.drives {
@@ -393,8 +419,13 @@ impl App {
 
     /// The menu at the right edge, with the theme switch and About.
     fn menu_button(&mut self, ui: &mut egui::Ui) {
-        let button = egui::Button::new("").min_size(vec2(32.0, 28.0));
-        let response = egui::menu::menu_custom_button(ui, button, |ui| self.menu(ui)).response;
+        let id = egui::Id::new(MENU);
+        let open = ui.memory(|memory| memory.is_popup_open(id));
+        let mut button = egui::Button::new("").min_size(vec2(32.0, 28.0));
+        if open {
+            button = button.fill(palette::of(ui.visuals()).selected);
+        }
+        let response = ui.add(button);
         // Painted, as the default fonts may lack the glyph.
         let color = ui.style().interact(&response).fg_stroke.color;
         let center = response.rect.center();
@@ -402,25 +433,30 @@ impl App {
             let line = Rect::from_center_size(center + vec2(0.0, y), vec2(14.0, 2.0));
             ui.painter().rect_filled(line, 1.0, color);
         }
-        response.on_hover_text("Menu");
+        menu::popup(&response, id, |ui| self.menu(ui));
+        if !open {
+            response.on_hover_text("Menu");
+        }
     }
 
-    fn menu(&mut self, ui: &mut egui::Ui) {
-        let muted = palette::of(ui.visuals()).muted;
-        ui.label(egui::RichText::new("Theme").small().color(muted));
+    /// The rows of the menu; returns whether one was chosen.
+    fn menu(&mut self, ui: &mut egui::Ui) -> bool {
+        let mut done = false;
+        menu::heading(ui, "Theme");
         // Kept for this run only.
         let chosen = ui.ctx().options(|options| options.theme_preference);
         for (theme, name) in THEMES {
-            if ui.radio(chosen == theme, name).clicked() {
+            if menu::choice(ui, name, chosen == theme).clicked() {
                 ui.ctx().set_theme(theme);
-                ui.close_menu();
+                done = true;
             }
         }
-        ui.separator();
-        if ui.button("About").clicked() {
+        menu::separator(ui);
+        if menu::indented_item(ui, "About").clicked() {
             self.about = true;
-            ui.close_menu();
+            done = true;
         }
+        done
     }
 
     /// Cancel and Scan, added from the right.
@@ -450,7 +486,7 @@ impl App {
 
     /// The folder button and the path field, added from the right.
     fn target_field(&mut self, ui: &mut egui::Ui) {
-        if ui.button("Choose folder...").clicked() {
+        if ui.button("Choose folder…").clicked() {
             self.browser = Some(Browser::new(self.target.clone()));
         }
         let mut text = self.target.to_string_lossy().into_owned();
@@ -469,8 +505,8 @@ impl App {
             ui.label(status_text(ui, headline));
             if let Some(unseen) = &self.unseen {
                 ui.label(format!("· {unseen}")).on_hover_text(
-                    "Used space minus the scanned size. It can include folders that could \
-                         not be read, file system data and restore points.",
+                    "Used space minus the scan's total. It can include items the app has no \
+                     access to, skipped links and system data. The scan can't tell which.",
                 );
             }
         });
@@ -498,12 +534,14 @@ impl App {
             });
         });
         if let Some(notice) = &self.notice {
-            ui.colored_label(ui.visuals().error_fg_color, notice);
+            details::notice(ui, notice);
         }
     }
 
     fn handle_keys(&mut self, ctx: &egui::Context) {
-        if self.about || self.browser.is_some() || ctx.wants_keyboard_input() {
+        let menu = ctx.memory(|memory| memory.is_popup_open(egui::Id::new(MENU)));
+        let window = self.about || self.browser.is_some() || details::is_open(ctx);
+        if menu || window || ctx.wants_keyboard_input() {
             return;
         }
         let Some(tree) = &self.tree else {
@@ -545,7 +583,7 @@ impl App {
         let size = self.selection.size(tree);
         let share = |total: u64| size as f64 / total.max(1) as f64 * 100.0;
         let mut text = format!(
-            "{} selected: {} · {:.1}% of scanned",
+            "{} selected: {} · {:.1}% of scan",
             format_count(count as u64),
             format_size(size),
             share(tree.size)
@@ -576,7 +614,7 @@ impl App {
             ui.ctx().copy_text(list_text(&self.suspects));
         }
         if let Some(error) = &self.suspects_error {
-            ui.colored_label(ui.visuals().error_fg_color, error);
+            details::notice(ui, error);
         }
         ui.separator();
         if self.suspects.is_empty() {
@@ -589,7 +627,8 @@ impl App {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 for path in &self.suspects {
                     suspect_entry(ui, path).context_menu(|ui| {
-                        if ui.button("Remove").clicked() {
+                        menu::begin(ui, 120.0);
+                        if menu::item(ui, "Remove").clicked() {
                             removed = Some(path.clone());
                             ui.close_menu();
                         }
@@ -597,7 +636,7 @@ impl App {
                 }
             });
         if let Some(path) = removed {
-            self.update_suspects("remove from", |store| store.remove(&path));
+            self.update_suspects("save", |store| store.remove(&path));
         }
     }
 
@@ -765,26 +804,29 @@ impl App {
         }
         if let Some(path) = actions.reveal {
             if let Err(e) = explorer::reveal(&path) {
-                self.notice = Some(format!("{} failed: {e}", explorer::LABEL));
+                let text = format!("{} failed: {e}", explorer::LABEL);
+                let path = path.display().to_string();
+                self.notice = Some(Problem::new(text, "Path", &path, &e.to_string()));
             }
         }
         if let Some(paths) = added {
-            self.update_suspects("add to", |store| store.add(&paths));
+            self.update_suspects("save", |store| store.add(&paths));
         }
     }
 }
 
 /// The context menu of a name in the tree.
 fn name_menu(ui: &mut egui::Ui, path: &Path, row: &Row, actions: &mut RowActions) {
-    if ui.button(explorer::LABEL).clicked() {
+    menu::begin(ui, 190.0);
+    if menu::item(ui, explorer::LABEL).clicked() {
         actions.reveal = Some(path.to_path_buf());
         ui.close_menu();
     }
-    if ui.button("Copy full path to clipboard").clicked() {
+    if menu::item(ui, "Copy full path").clicked() {
         actions.copy = Some(clipboard_path(path));
         ui.close_menu();
     }
-    if ui.button("Add to usual suspects").clicked() {
+    if menu::item(ui, "Add to usual suspects").clicked() {
         actions.add = Some(row.index.clone());
         ui.close_menu();
     }
@@ -817,6 +859,12 @@ impl eframe::App for App {
             .show(ctx, |ui| {
                 if self.tree.is_some() {
                     self.tree_view(ui);
+                } else if let Some(problem) = &self.failure {
+                    ui.vertical_centered(|ui| {
+                        ui.add_space((ui.available_height() / 2.0 - 32.0).max(0.0));
+                        ui.label(&problem.text);
+                        details::button(ui, problem);
+                    });
                 } else if self.scan.is_none() {
                     ui.centered_and_justified(|ui| {
                         ui.label(&self.status);
@@ -843,6 +891,7 @@ impl eframe::App for App {
             });
             self.about = !about::show(ctx, icon);
         }
+        details::show(ctx);
         if self.scan.is_some() {
             ctx.request_repaint_after(Duration::from_millis(100));
         }
@@ -1069,13 +1118,16 @@ struct Totals {
     errors: u64,
 }
 
+/// What stands before the free space in the disk line.
+const TOTAL: &str = " GB total. ";
+
 /// Splits a status into the text before the free space of the disk line, that part and the rest.
 fn split_free(status: &str) -> Option<(&str, &str, &str)> {
     let line = status.lines().next()?;
     if !line.starts_with("Disk Usage: ") {
         return None;
     }
-    let start = line.find("Giving ")? + "Giving ".len();
+    let start = line.find(TOTAL)? + TOTAL.len();
     let (head, tail) = status.split_at(line.len());
     Some((&head[..start], &head[start..], tail))
 }
@@ -1089,7 +1141,10 @@ fn status_text(ui: &egui::Ui, status: &str) -> egui::WidgetText {
     let font = egui::TextStyle::Body.resolve(ui.style());
     let mut job = egui::text::LayoutJob::default();
     for (part, color) in [(before, text), (free, green), (after, text)] {
-        job.append(part, 0.0, egui::TextFormat::simple(font.clone(), color));
+        let mut format = egui::TextFormat::simple(font.clone(), color);
+        // As plain labels in the same row are.
+        format.valign = egui::Align::Center;
+        job.append(part, 0.0, format);
     }
     job.into()
 }
@@ -1101,7 +1156,7 @@ fn disk_line(total: u64, free: u64) -> String {
     let total_gb = total >> 30;
     let used_percent = (used as f64 / total as f64 * 100.0).round() as u64;
     format!(
-        "Disk Usage: {used_gb} GB ({used_percent}%) out of {total_gb} GB total. Giving {} GB free ({}%)",
+        "Disk Usage: {used_gb} GB ({used_percent}%) out of {total_gb}{TOTAL}{} GB free ({}%)",
         total_gb - used_gb,
         100 - used_percent
     )
@@ -1111,12 +1166,8 @@ fn disk_line(total: u64, free: u64) -> String {
 fn unseen_line(total: u64, free: u64, scanned: u64) -> Option<String> {
     let used = total.saturating_sub(free);
     let unseen = used.saturating_sub(scanned);
-    (unseen >= (1 << 30).max(used / 100)).then(|| {
-        format!(
-            "{} GB of used space not seen by the scan",
-            format_count(unseen >> 30)
-        )
-    })
+    (unseen >= (1 << 30).max(used / 100))
+        .then(|| format!("{} GB couldn't be scanned", format_count(unseen >> 30)))
 }
 
 fn summary(totals: &Totals) -> String {
@@ -1126,14 +1177,33 @@ fn summary(totals: &Totals) -> String {
     };
     let first = totals.suspects.as_ref().map_or(disk, Listed::line);
     format!(
-        "{first}\nScanned: {} in {}, {:.1} s\nAccess denied: {} · Links not followed: {} · Other errors: {}",
+        "{first}\nScanned: {} in {}, {:.1} s{}",
         format_size(totals.size),
-        format_files(totals.files),
+        format_number(totals.files, "file"),
         totals.seconds,
-        format_count(totals.denied),
-        format_count(totals.links),
-        format_count(totals.errors),
+        skipped(totals),
     )
+}
+
+/// The denied count, which can include files, unless it is zero.
+fn unopened(count: u64) -> Option<String> {
+    (count > 0).then(|| format!("{} couldn't be opened", format_number(count, "item")))
+}
+
+/// What the scan left out, as a line of its own; empty if nothing.
+fn skipped(totals: &Totals) -> String {
+    let links =
+        (totals.links > 0).then(|| format!("{} skipped", format_number(totals.links, "link")));
+    let errors = (totals.errors > 0).then(|| format_number(totals.errors, "other error"));
+    let parts: Vec<_> = [unopened(totals.denied), links, errors]
+        .into_iter()
+        .flatten()
+        .collect();
+    if parts.is_empty() {
+        String::new()
+    } else {
+        format!("\n{}", parts.join(" · "))
+    }
 }
 
 fn format_count(count: u64) -> String {
@@ -1148,9 +1218,10 @@ fn format_count(count: u64) -> String {
     out
 }
 
-fn format_files(count: u64) -> String {
-    let unit = if count == 1 { "file" } else { "files" };
-    format!("{} {unit}", format_count(count))
+/// A count with its unit, which takes an "s" unless there is one.
+fn format_number(count: u64, unit: &str) -> String {
+    let plural = if count == 1 { "" } else { "s" };
+    format!("{} {unit}{plural}", format_count(count))
 }
 
 fn format_size(bytes: u64) -> String {
@@ -1187,10 +1258,18 @@ mod tests {
         };
         assert_eq!(
             summary(&totals),
-            "Disk Usage: 150 GB (75%) out of 200 GB total. Giving 50 GB free (25%)\n\
+            "Disk Usage: 150 GB (75%) out of 200 GB total. 50 GB free (25%)\n\
              Scanned: 144.0 GB in 1,617,643 files, 12.7 s\n\
-             Access denied: 653 · Links not followed: 120,546 · Other errors: 0"
+             653 items couldn't be opened · 120,546 links skipped"
         );
+
+        (totals.denied, totals.links, totals.errors) = (1, 1, 1);
+        assert!(summary(&totals)
+            .ends_with("\n1 item couldn't be opened · 1 link skipped · 1 other error"));
+        (totals.denied, totals.links, totals.errors) = (0, 0, 2);
+        assert!(summary(&totals).ends_with(" s\n2 other errors"));
+        totals.errors = 0;
+        assert!(summary(&totals).ends_with("files, 12.7 s"));
 
         totals.disk = None;
         assert!(summary(&totals).starts_with("Disk: size unknown\n"));
@@ -1211,11 +1290,11 @@ mod tests {
         let line = disk_line(4756 * TENTH, 521 * TENTH);
         assert_eq!(
             line,
-            "Disk Usage: 423 GB (89%) out of 475 GB total. Giving 52 GB free (11%)"
+            "Disk Usage: 423 GB (89%) out of 475 GB total. 52 GB free (11%)"
         );
         let status = format!("{line}\nScanned: ");
         let (before, free, after) = split_free(&status).unwrap();
-        assert!(before.ends_with("Giving "));
+        assert!(before.ends_with("475 GB total. "));
         assert_eq!(free, "52 GB free (11%)");
         assert_eq!(after, "\nScanned: ");
         assert!(split_free("Disk: size unknown\nScanned: ").is_none());
@@ -1225,10 +1304,7 @@ mod tests {
     fn unseen_space_is_shown_only_when_clear() {
         const GB: u64 = 1 << 30;
         let line = unseen_line(500 * GB, 100 * GB, 238 * GB);
-        assert_eq!(
-            line.as_deref(),
-            Some("162 GB of used space not seen by the scan")
-        );
+        assert_eq!(line.as_deref(), Some("162 GB couldn't be scanned"));
         assert_eq!(unseen_line(500 * GB, 100 * GB, 397 * GB), None);
         assert_eq!(unseen_line(500 * GB, 100 * GB, 401 * GB), None);
         assert_eq!(unseen_line(10 * GB, 9 * GB, GB / 2), None);
@@ -1236,9 +1312,9 @@ mod tests {
 
     #[test]
     fn one_file_is_singular() {
-        assert_eq!(format_files(1), "1 file");
-        assert_eq!(format_files(0), "0 files");
-        assert_eq!(format_files(1200), "1,200 files");
+        assert_eq!(format_number(1, "file"), "1 file");
+        assert_eq!(format_number(0, "file"), "0 files");
+        assert_eq!(format_number(1200, "file"), "1,200 files");
     }
 
     #[test]
@@ -1384,7 +1460,7 @@ mod tests {
             links: 0,
             errors: 0,
         };
-        assert!(summary(&totals).contains("Scanned: 5 B in 1 file, 0.0 s\n"));
+        assert!(summary(&totals).ends_with("Scanned: 5 B in 1 file, 0.0 s"));
     }
 
     #[test]

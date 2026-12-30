@@ -20,5 +20,7 @@ down, they say "not recorded".
 | [0008](adr-0008-usual-suspects-list.md) | One written file, the usual suspects list | Accepted |
 | [0009](adr-0009-two-code-defined-themes.md) | Two code-defined themes, choice not saved | Accepted |
 | [0010](adr-0010-mit-license.md) | MIT license | Accepted |
-| [0011](adr-0011-open-repository-link.md) | The About window opens the repository address | Accepted |
+| [0011](adr-0011-open-repository-link.md) | The About window opens the repository address | Accepted, amended by 0013 |
 | [0012](adr-0012-icon-in-code-and-exe.md) | One mark, drawn in code and embedded in the .exe | Accepted |
+| [0013](adr-0013-three-fixed-web-addresses.md) | The About window opens three fixed addresses | Accepted |
+| [0014](adr-0014-scan-errors-in-memory.md) | Exact errors are kept in memory and shown on request | Accepted |

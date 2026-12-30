@@ -25,7 +25,8 @@ The user can keep a list of places to check and scan only those.
   found, in place of the disk's use, because the paths can be on several disks.
 - The list is kept between runs in one file
   ([ADR-0008](../../tech/decisions/adr-0008-usual-suspects-list.md)). A
-  failure to read or write it is shown in the panel.
+  failure shows "Couldn't read the usual suspects list." or "Couldn't save the
+  usual suspects list." in the panel; "Details" gives the file and the error.
 
 Concepts: [scan target](../concepts/scan-target.md),
 [size tree](../concepts/size-tree.md). Screen:

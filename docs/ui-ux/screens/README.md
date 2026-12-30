@@ -5,7 +5,8 @@ one or more product features and defines layout, navigation in /
 out, and page-specific behavior.
 
 Screens so far: [main window](main-window.md),
-[folder picker](folder-picker.md), [About window](about-window.md).
+[folder picker](folder-picker.md), [About window](about-window.md),
+[Details window](details-window.md).
 
 For the screen concept and its place in the chain (concept →
 feature → screen → journey), see [`../README.md`](../README.md).

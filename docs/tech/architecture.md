@@ -15,9 +15,12 @@ no call for it.
 | `app/src/style.rs` | text sizes, spacing |
 | `app/src/icon.rs` | the application icon |
 | `app/build.rs` | embeds `app/icon.ico` in the Windows executable |
-| `app/src/about.rs` | the About window |
+| `app/src/about.rs` | the About window and the license text |
+| `app/src/menu.rs` | the look of the toolbar menu and the right-click menus |
+| `app/src/capture.rs` | catches a panic or error of a scan |
+| `app/src/details.rs` | error notices and the Details window |
 | `app/src/browser.rs` | in-app folder picker |
-| `app/src/explorer.rs` | reveal in Explorer or Finder, open the repository link |
+| `app/src/explorer.rs` | reveal in Explorer or Finder, open the three fixed web links |
 | `app/src/suspects.rs` | the usual suspects list, the one written file |
 | `scanner/tests/readonly_guard.rs` | guards the read-only rule |
 
@@ -30,7 +33,9 @@ no call for it.
    links skipped) and the cancel flag. The UI repaints every 100 ms while a
    scan runs.
 4. The result comes back over a channel: the whole tree, or "cancelled" or an
-   error. A cancelled scan returns no partial tree.
+   error. A panic is caught and becomes an error with its message and position
+   ([ADR-0014](decisions/adr-0014-scan-errors-in-memory.md)). A cancelled scan
+   returns no partial tree.
 
 A scan of the usual suspects calls `scanner::scan_list` instead. It scans each
 path as its own target, in order of resolved path, and leaves out one that an
@@ -47,7 +52,7 @@ The tree is held in memory only. Children are sorted by size, then name.
 | Boundaries | none beyond links | other devices, firmlinks |
 | Link | reparse point | symlink |
 | Reveal | `explorer.exe /select` | `/usr/bin/open -R` |
-| Repository link | `explorer.exe <address>` | `/usr/bin/open <address>` |
+| Web links | `explorer.exe <address>` | `/usr/bin/open <address>` |
 
 The drive list and reveal have Windows and macOS implementations only. The
 drive list is read once, at start.

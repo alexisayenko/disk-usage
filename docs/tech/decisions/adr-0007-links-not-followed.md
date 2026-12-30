@@ -12,7 +12,7 @@ and other reparse points such as some cloud-synced items).
 ## Consequences
 
 - A link cannot cause a loop or add its target's size.
-- The status line reports every such entry as "Links not followed".
+- The status line counts every such entry under "links skipped".
 - A linked folder is left out of the tree on Windows. On macOS a symlink to a
   folder is listed as a file, with the size of the link itself.
 - A file that is a link or reparse point stays listed and counted: with the

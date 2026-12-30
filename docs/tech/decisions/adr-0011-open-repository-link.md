@@ -2,6 +2,9 @@
 
 Status: Accepted · 2026-12-30
 
+[ADR-0013](adr-0013-three-fixed-web-addresses.md) amends this: three fixed
+addresses, in the enum `Link`, opened by `open`.
+
 ## Context
 
 The About window showed the repository address as text to copy, because
