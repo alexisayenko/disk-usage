@@ -9,7 +9,7 @@ mod suspects;
 
 use std::collections::{BTreeSet, HashSet};
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::Arc;
@@ -458,6 +458,7 @@ impl App {
         let mut clicked = None;
         let mut reveal = None;
         let mut add = None;
+        let mut copy = None;
 
         let mut area = egui::ScrollArea::vertical().auto_shrink(false);
         if std::mem::take(&mut self.reveal_selected) {
@@ -531,6 +532,10 @@ impl App {
                                     reveal = Some(path.clone());
                                     ui.close_menu();
                                 }
+                                if ui.button("Copy full path to clipboard").clicked() {
+                                    copy = Some(clipboard_path(&path));
+                                    ui.close_menu();
+                                }
                                 if ui.button("Add to usual suspects").clicked() {
                                     add = Some(row.index.clone());
                                     ui.close_menu();
@@ -576,6 +581,9 @@ impl App {
                 self.expanded.insert(index);
             }
             self.rebuild_rows();
+        }
+        if let Some(text) = copy {
+            ui.ctx().copy_text(text);
         }
         if let Some(path) = reveal {
             if let Err(e) = explorer::reveal(&path) {
@@ -711,6 +719,30 @@ fn resolve<'a>(root: &'a Node, index: &[usize]) -> (&'a Node, PathBuf) {
         path.push(&node.name);
     }
     (node, path)
+}
+
+/// The path as plain text to paste elsewhere: no `\\?\` prefix, and a trailing separator only on a
+/// drive or volume root.
+fn clipboard_path(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    #[cfg(windows)]
+    let text = {
+        let text = text.replace('/', "\\");
+        if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
+            format!(r"\\{share}")
+        } else {
+            match text.strip_prefix(r"\\?\") {
+                Some(rest) if rest.get(1..2) == Some(":") => rest.to_owned(),
+                _ => text,
+            }
+        }
+    };
+    let trimmed = text.trim_end_matches(std::path::MAIN_SEPARATOR);
+    if trimmed.is_empty() || trimmed.ends_with(':') {
+        format!("{trimmed}{}", std::path::MAIN_SEPARATOR)
+    } else {
+        trimmed.to_owned()
+    }
 }
 
 /// How the usual suspects came out: paths listed, shown in the tree and not found.
@@ -929,6 +961,25 @@ mod tests {
         selection.click(&rows, vec![0, 0], false, true);
         selection.keep_visible(&rows[..2]);
         assert!(picked(&selection).is_empty());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn copied_paths_are_plain() {
+        let copied = |path: &str| clipboard_path(Path::new(path));
+        assert_eq!(copied(r"C:\"), r"C:\");
+        assert_eq!(copied("C:/a b/"), r"C:\a b");
+        assert_eq!(copied(r"C:\dir\file.txt"), r"C:\dir\file.txt");
+        assert_eq!(copied(r"\\?\C:\dir"), r"C:\dir");
+        assert_eq!(copied(r"\\?\UNC\server\share\"), r"\\server\share");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn copied_paths_are_plain() {
+        let copied = |path: &str| clipboard_path(Path::new(path));
+        assert_eq!(copied("/"), "/");
+        assert_eq!(copied("/a b/dir/"), "/a b/dir");
     }
 
     #[test]
