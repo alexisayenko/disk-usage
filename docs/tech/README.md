@@ -38,7 +38,8 @@ Rust, eframe/egui 0.31 and rayon; Windows 11 and macOS. See
 
 ## Deploy and CI
 
-No pipeline or deployment is set up. Local build: `cargo build --release`
+CI and tag-triggered releases are GitHub Actions workflows
+([`ci-cd.md`](ci-cd.md#disk-usage-setup)). Local build: `cargo build --release`
 produces `target\release\disk-usage.exe` on Windows and
 `target/release/disk-usage` on macOS. The
 [v0.3.0](https://github.com/alexisayenko/disk-usage/releases/tag/v0.3.0)

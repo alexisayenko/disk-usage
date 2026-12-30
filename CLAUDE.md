@@ -42,7 +42,8 @@ Explorer or Finder. Audience beyond that and monetization: not decided.
 Rust (MSVC toolchain on Windows) with eframe/egui and rayon, as a Cargo
 workspace: `scanner` (parallel directory scanner library) and `app` (desktop UI,
 package `disk-usage`). Deploy target: a local `target\release\disk-usage.exe` on
-Windows or `target/release/disk-usage` on macOS; no release pipeline yet. The
+Windows or `target/release/disk-usage` on macOS; a `v*` tag builds and publishes
+release archives ([docs/tech/ci-cd.md](docs/tech/ci-cd.md)). The
 v0.2.0 GitHub release has Windows x64 and macOS arm64 builds, v0.3.0 Windows x64 only.
 
 ## Project-meta

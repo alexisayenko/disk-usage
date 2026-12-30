@@ -5,9 +5,21 @@ plan with a $0 Actions budget. Extracted from moene
 (`project-moodtracker`), which is the worked example throughout;
 swap its commands for the project's own and keep the shape.
 
-Status for Disk Usage: no workflow is set up. The GitHub repository is public,
-v0.2.0 has Windows and macOS builds attached, and v0.3.0 a Windows build. The text below is the generic
-playbook.
+## Disk Usage setup
+
+| File | Trigger | Does |
+| --- | --- | --- |
+| `.github/workflows/ci.yml` | push and pull request to `main` | on Windows and macOS: fmt check, clippy with `-D warnings`, tests, release build; on Windows: lcov coverage and the SonarQube Cloud scan |
+| `.github/workflows/release.yml` | push of a `v*` tag | builds Windows x64 and macOS arm64 archives with `LICENSE` and `THIRD-PARTY-LICENSES.txt` (cargo-about: `about.toml`, `about.hbs`) and attaches them to the GitHub release |
+
+The repository is public, so standard runners are free and CI runs
+automatically, unlike the manual-only rule of the playbook below. The scan is
+skipped when `SONAR_TOKEN` is absent (forks, Dependabot, or before setup). It
+is configured in `sonar-project.properties`. A release tag must match the
+version in `app/Cargo.toml`. The Rust version is pinned by `RUSTUP_TOOLCHAIN`
+in both workflows. Neither workflow has run yet.
+
+The text below is the generic playbook.
 
 ## Principles
 

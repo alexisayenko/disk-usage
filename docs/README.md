@@ -147,8 +147,8 @@ and rules):
 - [`tech/architecture.md`](tech/architecture.md) — crates, scan data flow,
   platform differences
 - [`tech/decisions/README.md`](tech/decisions/README.md) — ADR index
-- [`tech/ci-cd.md`](tech/ci-cd.md) — CI/CD playbook (manual
-  workflows, test layers, deploy and release paths)
+- [`tech/ci-cd.md`](tech/ci-cd.md) — CI/CD setup and playbook
+  (workflows, test layers, deploy and release paths)
 - [`ui-ux/README.md`](ui-ux/README.md) — screen + journey spec,
   section glossary
 - [`ui-ux/style-guide.md`](ui-ux/style-guide.md) — visual +
