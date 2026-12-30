@@ -9,8 +9,8 @@ a target, scan it and browse the result.
 - **Usual suspects panel (left):** "Scan suspects", an error if the list
   cannot be read or written, and the saved paths.
 - **Status line:** hint before the first scan, a spinner with progress while
-  scanning, then three lines or an error: the disk's used and total space,
-  the scanned size, file count and time, and the counts of denied folders,
+  scanning, then three lines or an error: the disk's used, total and free space
+  in whole GB with percentages (the free part in green), the scanned size, file count and time, and the counts of denied folders,
   links not followed and other errors. After a scan of the usual suspects the
   first line counts the listed paths instead of the disk's use.
 - **Size tree:** expander, name, size, share bar (of the parent), percent of total, file count. A click selects and highlights the row, Shift-click and Cmd or Ctrl-click

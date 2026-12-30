@@ -351,7 +351,7 @@ impl App {
                 });
             }
             None => {
-                ui.label(&self.status);
+                ui.label(status_text(ui, &self.status));
             }
         }
     }
@@ -790,17 +790,51 @@ struct Totals {
     errors: u64,
 }
 
+/// Splits a status into the text before the free space of the disk line, that part and the rest.
+fn split_free(status: &str) -> Option<(&str, &str, &str)> {
+    let line = status.lines().next()?;
+    if !line.starts_with("Disk Usage: ") {
+        return None;
+    }
+    let start = line.find("Giving ")? + "Giving ".len();
+    let (head, tail) = status.split_at(line.len());
+    Some((&head[..start], &head[start..], tail))
+}
+
+fn status_text(ui: &egui::Ui, status: &str) -> egui::WidgetText {
+    let Some((before, free, after)) = split_free(status) else {
+        return status.into();
+    };
+    let green = if ui.visuals().dark_mode {
+        egui::Color32::from_rgb(110, 205, 130)
+    } else {
+        egui::Color32::from_rgb(30, 130, 70)
+    };
+    let text = ui.visuals().text_color();
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let mut job = egui::text::LayoutJob::default();
+    for (part, color) in [(before, text), (free, green), (after, text)] {
+        job.append(part, 0.0, egui::TextFormat::simple(font.clone(), color));
+    }
+    job.into()
+}
+
+/// The disk's use in whole GB and percent; free is what keeps both adding up to the total.
+fn disk_line(total: u64, free: u64) -> String {
+    let used = total.saturating_sub(free);
+    let used_gb = used >> 30;
+    let total_gb = total >> 30;
+    let used_percent = (used as f64 / total as f64 * 100.0).round() as u64;
+    format!(
+        "Disk Usage: {used_gb} GB ({used_percent}%) out of {total_gb} GB total. Giving {} GB free ({}%)",
+        total_gb - used_gb,
+        100 - used_percent
+    )
+}
+
 fn summary(totals: &Totals) -> String {
     let disk = match totals.disk {
-        Some((total, free)) if total > 0 => {
-            let used = total.saturating_sub(free);
-            format!(
-                "Disk: {} used of {} ({:.0}%)",
-                format_size(used),
-                format_size(total),
-                used as f64 / total as f64 * 100.0
-            )
-        }
+        Some((total, free)) if total > 0 => disk_line(total, free),
         _ => "Disk: size unknown".into(),
     };
     let first = totals.suspects.as_ref().map_or(disk, Listed::line);
@@ -861,7 +895,7 @@ mod tests {
         };
         assert_eq!(
             summary(&totals),
-            "Disk: 150.0 GB used of 200.0 GB (75%)\n\
+            "Disk Usage: 150 GB (75%) out of 200 GB total. Giving 50 GB free (25%)\n\
              Scanned: 144.0 GB in 1,617,643 files, 12.7 s\n\
              Access denied: 653 · Links not followed: 120,546 · Other errors: 0"
         );
@@ -877,6 +911,22 @@ mod tests {
         assert!(summary(&totals).starts_with(
             "Usual suspects: 4 listed · 1 inside another, counted once · 1 not found\nScanned: "
         ));
+    }
+
+    #[test]
+    fn disk_line_has_no_decimals_and_adds_up() {
+        const TENTH: u64 = (1 << 30) / 10;
+        let line = disk_line(4756 * TENTH, 521 * TENTH);
+        assert_eq!(
+            line,
+            "Disk Usage: 423 GB (89%) out of 475 GB total. Giving 52 GB free (11%)"
+        );
+        let status = format!("{line}\nScanned: ");
+        let (before, free, after) = split_free(&status).unwrap();
+        assert!(before.ends_with("Giving "));
+        assert_eq!(free, "52 GB free (11%)");
+        assert_eq!(after, "\nScanned: ");
+        assert!(split_free("Disk: size unknown\nScanned: ").is_none());
     }
 
     #[test]
