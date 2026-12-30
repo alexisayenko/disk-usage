@@ -6,7 +6,7 @@ plan with a $0 Actions budget. Extracted from moene
 swap its commands for the project's own and keep the shape.
 
 Status for Disk Usage: no workflow is set up. The GitHub repository is public,
-and v0.2.0 has Windows and macOS builds attached. The text below is the generic
+v0.2.0 has Windows and macOS builds attached, and v0.3.0 a Windows build. The text below is the generic
 playbook.
 
 ## Principles

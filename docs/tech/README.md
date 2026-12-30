@@ -41,8 +41,9 @@ Rust, eframe/egui 0.31 and rayon; Windows 11 and macOS. See
 No pipeline or deployment is set up. Local build: `cargo build --release`
 produces `target\release\disk-usage.exe` on Windows and
 `target/release/disk-usage` on macOS. The
-[v0.2.0](https://github.com/alexisayenko/disk-usage/releases/tag/v0.2.0)
-release carries Windows x64 and macOS arm64 builds.
+[v0.3.0](https://github.com/alexisayenko/disk-usage/releases/tag/v0.3.0)
+release carries a Windows x64 build only; the latest macOS arm64 build is in
+[v0.2.0](https://github.com/alexisayenko/disk-usage/releases/tag/v0.2.0).
 
 ## Known gaps
 
