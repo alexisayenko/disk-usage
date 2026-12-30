@@ -2,9 +2,7 @@ use super::*;
 
 /// A store whose config folder is a temporary directory, never the real one.
 fn store(config: &Path) -> Store {
-    Store {
-        folder: config.join(FOLDER),
-    }
+    Store::in_config(config)
 }
 
 fn entries(dir: &Path) -> Vec<PathBuf> {
@@ -37,6 +35,19 @@ fn adds_and_removes_and_writes_only_its_own_file() {
 
     assert_eq!(store.remove(&a).unwrap(), std::slice::from_ref(&b));
     assert_eq!(store.load().unwrap(), [b]);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_path_in_other_case_is_a_duplicate() {
+    let tmp = tempfile::tempdir().unwrap();
+    let store = store(tmp.path());
+    let path = tmp.path().join("Data");
+    store.add(std::slice::from_ref(&path)).unwrap();
+    let list = store
+        .add(&[tmp.path().join("DATA"), tmp.path().join(r"data\\")])
+        .unwrap();
+    assert_eq!(list, [path]);
 }
 
 #[test]

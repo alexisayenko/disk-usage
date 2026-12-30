@@ -21,6 +21,7 @@ no call for it.
 | `app/src/details.rs` | error notices and the Details window |
 | `app/src/browser.rs` | in-app folder picker |
 | `app/src/explorer.rs` | reveal in Explorer or Finder, open the three fixed web links |
+| `app/src/sidebar.rs` | the usual suspects panel, its sizes and the jump to the tree |
 | `app/src/suspects.rs` | the usual suspects list, the one written file |
 | `scanner/tests/readonly_guard.rs` | guards the read-only rule |
 
@@ -40,6 +41,10 @@ no call for it.
 A scan of the usual suspects calls `scanner::scan_list` instead. It scans each
 path as its own target, in order of resolved path, and leaves out one that an
 earlier tree already holds, so nothing is counted twice.
+
+After any scan the panel looks up each listed path in the new tree and keeps the
+size it finds in memory. A path the tree should hold but does not is checked on
+disk, metadata only, to tell a missing item from a skipped link.
 
 The tree is held in memory only. Children are sorted by size, then name.
 

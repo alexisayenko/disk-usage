@@ -63,7 +63,7 @@ const WIDTH: f32 = 420.0;
 const MARGIN: i8 = 28;
 const SECTION: f32 = 12.0;
 const LABEL_WIDTH: f32 = 80.0;
-const COPY_SIZE: f32 = 28.0;
+pub const COPY_SIZE: f32 = 28.0;
 
 /// What the window remembers while it is open.
 fn copied() -> egui::Id {

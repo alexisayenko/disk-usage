@@ -13,8 +13,12 @@ a target, scan it and browse the result.
   the disk's used, total and free space in whole GB with percentages (the free
   part in green), the used space that couldn't be scanned on a whole drive, and a usage
   bar. After a scan of the usual suspects, a count of the listed paths instead.
-- **Usual suspects panel (left):** a "?" beside the heading, "Scan suspects", "Copy list", an error with "Details" if the
-  list cannot be read or saved, and the saved paths as name over parent path.
+- **Usual suspects panel (left):** the heading with "?", and at its right edge a
+  copy icon ("Copy list", a check mark for 2 seconds after) and "+" ("Add a
+  folder"); a full-width "Scan all"; an error with "Details" if the list cannot
+  be read or saved; and the saved paths, largest first, as name and size over
+  parent path. An empty list says "Press + to add a folder." A hint shows at the
+  bottom of the panel for 5 seconds. The panel is 220 to 360 wide.
 - **Size tree:** fixed column titles "Name", "Size", "% of parent", "Files";
   size and files are right-aligned, and the columns follow the window width.
   Rows are striped and highlight under the pointer. A click selects a row,
@@ -34,6 +38,8 @@ a target, scan it and browse the result.
 - Right-clicking a name offers the reveal action, "Copy full
   path" and "Add to usual suspects"; right-clicking a path in the panel
   offers "Remove".
+- A click on a path in the panel selects it in the tree. Tab reaches each path
+  and then its "×" ("Remove from list"), and Enter presses it.
 - The window starts at 1000 × 700 and cannot be made smaller than 880 × 420.
   Window size, position and theme choice are not saved.
 

@@ -44,7 +44,7 @@ creates, writes, renames, moves or deletes any other file or folder, never chang
 permissions, stores no settings, logs or caches, and does not request elevation. Scanning only lists
 directories and reads metadata.
 
-The list holds the paths the user added with "Add to usual suspects", one per line in UTF-8:
+The list holds the paths the user added with "+" or "Add to usual suspects", one per line in UTF-8:
 
 - macOS: `~/Library/Application Support/disk-usage/suspects.txt`
 - Windows: `%APPDATA%\disk-usage\suspects.txt`

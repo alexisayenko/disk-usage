@@ -2,6 +2,7 @@
 //! elsewhere may write: the only things created are the `disk-usage` folder in the user's config
 //! folder and `suspects.txt` inside it.
 
+use std::ffi::OsStr;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -25,6 +26,14 @@ impl Store {
         config.is_absolute().then(|| Self {
             folder: config.join(FOLDER),
         })
+    }
+
+    /// A list in another config folder.
+    #[cfg(test)]
+    pub fn in_config(config: &Path) -> Self {
+        Self {
+            folder: config.join(FOLDER),
+        }
     }
 
     pub fn file(&self) -> PathBuf {
@@ -63,7 +72,7 @@ impl Store {
             if !(path.is_absolute() && one_line) {
                 return Err(invalid("a path cannot be kept as one line of UTF-8 text"));
             }
-            if !list.contains(path) {
+            if !list.iter().any(|listed| same_path(listed, path)) {
                 list.push(path.clone());
             }
         }
@@ -102,6 +111,16 @@ impl Store {
             .collect();
         fs::write(file, text)
     }
+}
+
+/// Whether two names in one folder mean the same item. Windows ignores case.
+pub fn same_name(a: &OsStr, b: &OsStr) -> bool {
+    let lower = |name: &OsStr| name.to_str().map(str::to_lowercase);
+    a == b || cfg!(windows) && lower(a).is_some_and(|a| lower(b) == Some(a))
+}
+
+fn same_path(a: &Path, b: &Path) -> bool {
+    a.iter().count() == b.iter().count() && a.iter().zip(b).all(|(a, b)| same_name(a, b))
 }
 
 fn invalid(reason: &str) -> io::Error {

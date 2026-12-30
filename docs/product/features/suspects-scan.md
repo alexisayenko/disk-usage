@@ -2,16 +2,32 @@
 
 The user can keep a list of places to check and scan only those.
 
-- Right-click a name in the tree, then "Add to usual suspects". On a row that
-  is part of a multiple selection, all selected rows are added.
-- The "Usual suspects" panel on the left lists the saved paths, each as its
-  name with the holding folder below; the tooltip gives the full path.
-  Right-click one, then "Remove".
+- "+" in the "Usual suspects" panel on the left opens the
+  [folder picker](../../ui-ux/screens/folder-picker.md) to add a folder.
+- Right-click a name in the tree, then "Add to usual suspects", to add a folder
+  or file. On a row that is part of a multiple selection, all selected rows are
+  added.
+- A path that is already listed is not added again; the panel says "Already in
+  the list." On Windows, upper and lower case do not matter.
+- The panel lists each path as its name and size, with the holding folder below;
+  the tooltip gives the full path.
+- The size is what the latest scan that reached the path found: a scan of the
+  usual suspects, or of a drive or folder that holds it. It is kept in memory
+  until the app closes, never saved. "–" means not known, or that it cannot be
+  read; "not found" means that a scan found it gone.
+- The largest come first, then the unknown, then the missing ones. This does not
+  change the order in the file.
+- Click an entry to go to it in the tree: the folders above it open, and its row
+  is selected and scrolled into view. If the current tree does not have it, a
+  hint says to use "Scan all".
+- "×" on an entry, or right-click and "Remove", takes it off the list. The item
+  itself is not touched. "×" shows under the pointer and on keyboard focus.
 - The "?" beside the panel's heading says what the list is for, on hover and
   on click.
-- "Copy list" copies all full paths to the clipboard as plain text, one per
-  line, without quotes. It is disabled when the list is empty.
-- "Scan suspects" scans only the listed folders and files. It is disabled when
+- The copy icon copies all full paths to the clipboard as plain text, one per
+  line in the order of the file, without quotes. It is disabled when the list is
+  empty.
+- "Scan all" scans only the listed folders and files. It is disabled when
   the list is empty or a scan is running; progress and "Cancel" work as for any
   [scan](target-scan.md).
 - The tree has a root row "Usual suspects" and one row per path, labelled with
@@ -36,3 +52,4 @@ Concepts: [scan target](../concepts/scan-target.md),
 
 - [task-0011](../../tasks/task-0011.md) — first version.
 - [task-0015](../../tasks/task-0015.md) — panel layout and "Copy list".
+- [task-0020](../../tasks/task-0020.md) — sizes, jump to the tree, "+" and "×".

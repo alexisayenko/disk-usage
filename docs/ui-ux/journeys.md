@@ -28,5 +28,6 @@ From a list saved earlier to its current sizes.
 
 - **Entry:** Launch the app.
 - **Screens (in order):** [Main window](screens/main-window.md).
-- **Branches:** With an empty list, first run "Scan and inspect" and add rows.
-- **Exit / success:** Size tree shown under "Usual suspects".
+- **Branches:** With an empty list, first add folders with "+", or run "Scan and inspect" and add rows.
+- **Exit / success:** Size tree shown under "Usual suspects", and sizes in the panel; a click there
+  leads to the row in the tree.

@@ -11,11 +11,12 @@ mod explorer;
 mod icon;
 mod menu;
 mod palette;
+mod sidebar;
 mod style;
 mod suspects;
 mod table;
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering::Relaxed;
@@ -29,14 +30,12 @@ use scanner::{Node, Progress, ScanError};
 use browser::{Browser, Outcome};
 use capture::Stopped;
 use details::Problem;
+use sidebar::Found;
 use suspects::Store;
 use table::{Columns, ROW_HEIGHT};
 
 /// The name of the root row of a scan of the usual suspects.
 const SUSPECTS: &str = "Usual suspects";
-
-const SUSPECTS_HELP: &str = "Folders and files you check first when space runs out. Right-click a \
-    name in the tree to add one, then scan them without scanning the whole drive.";
 
 /// The id of the toolbar's menu.
 const MENU: &str = "toolbar menu";
@@ -64,7 +63,7 @@ fn main() -> eframe::Result {
         Box::new(|creation| {
             style::apply(&creation.egui_ctx);
             palette::apply(&creation.egui_ctx);
-            Ok(Box::new(App::new()))
+            Ok(Box::new(App::new(Store::user())))
         }),
     )
 }
@@ -186,10 +185,17 @@ struct RowActions {
     copy: Option<String>,
 }
 
+/// What the folder picker is open for.
+#[derive(Clone, Copy)]
+enum Picking {
+    Target,
+    Suspect,
+}
+
 struct App {
     drives: Vec<PathBuf>,
     target: PathBuf,
-    browser: Option<Browser>,
+    browser: Option<(Browser, Picking)>,
     scan: Option<Scan>,
     tree: Option<Node>,
     expanded: HashSet<Vec<usize>>,
@@ -212,10 +218,16 @@ struct App {
     store: Option<Store>,
     suspects: Vec<PathBuf>,
     suspects_error: Option<Problem>,
+    /// What the scans of this run said about the listed paths.
+    found: HashMap<PathBuf, Found>,
+    /// A short note in the panel, and until when it shows.
+    hint: Option<(&'static str, f64)>,
+    /// Until when the copy button of the panel shows a check mark.
+    copied: Option<f64>,
 }
 
 impl App {
-    fn new() -> Self {
+    fn new(store: Option<Store>) -> Self {
         let drives = drives();
         let mut app = Self {
             target: drives.first().cloned().unwrap_or_default(),
@@ -235,36 +247,15 @@ impl App {
             failure: None,
             about: false,
             icon: None,
-            store: Store::user(),
+            store,
             suspects: Vec::new(),
             suspects_error: None,
+            found: HashMap::new(),
+            hint: None,
+            copied: None,
         };
         app.update_suspects("read", Store::load);
         app
-    }
-
-    /// Runs one operation on the stored list and keeps the list it returns.
-    fn update_suspects(
-        &mut self,
-        action: &str,
-        operation: impl FnOnce(&Store) -> io::Result<Vec<PathBuf>>,
-    ) {
-        let Some(store) = &self.store else {
-            let text = "There is no config folder for the list.";
-            self.suspects_error = Some(Problem::new(text.into(), "Action", action, text));
-            return;
-        };
-        match operation(store) {
-            Ok(list) => {
-                self.suspects = list;
-                self.suspects_error = None;
-            }
-            Err(e) => {
-                let file = store.file().display().to_string();
-                let text = format!("Couldn't {action} the usual suspects list.");
-                self.suspects_error = Some(Problem::new(text, "File", &file, &e.to_string()));
-            }
-        }
     }
 
     fn start_scan(&mut self, ctx: &egui::Context) {
@@ -354,6 +345,7 @@ impl App {
                 self.tree = Some(tree);
                 self.expanded = HashSet::from([Vec::new()]);
                 self.rebuild_rows();
+                self.update_sizes();
             }
             Err(stopped) => {
                 self.failure = stopped.problem(&scan.target);
@@ -487,7 +479,7 @@ impl App {
     /// The folder button and the path field, added from the right.
     fn target_field(&mut self, ui: &mut egui::Ui) {
         if ui.button("Choose folder…").clicked() {
-            self.browser = Some(Browser::new(self.target.clone()));
+            self.browser = Some((Browser::new(self.target.clone()), Picking::Target));
         }
         let mut text = self.target.to_string_lossy().into_owned();
         let field = egui::TextEdit::singleline(&mut text)
@@ -592,52 +584,6 @@ impl App {
             text.push_str(&format!(" · {:.1}% of disk", share(total)));
         }
         text
-    }
-
-    fn suspects_panel(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            ui.heading(SUSPECTS);
-            suspects_help(ui);
-        });
-        let ready = self.scan.is_none() && !self.suspects.is_empty();
-        let button = egui::Button::new("Scan suspects").min_size(vec2(ui.available_width(), 0.0));
-        if ui.add_enabled(ready, button).clicked() {
-            self.browser = None;
-            self.start_suspects_scan(ui.ctx());
-        }
-        let button = egui::Button::new("Copy list").min_size(vec2(ui.available_width(), 0.0));
-        if ui
-            .add_enabled(!self.suspects.is_empty(), button)
-            .on_hover_text("Copy all paths to the clipboard, one per line")
-            .clicked()
-        {
-            ui.ctx().copy_text(list_text(&self.suspects));
-        }
-        if let Some(error) = &self.suspects_error {
-            details::notice(ui, error);
-        }
-        ui.separator();
-        if self.suspects.is_empty() {
-            ui.label("Right-click a name in the tree to add it.");
-        }
-        let mut removed = None;
-        egui::ScrollArea::vertical()
-            .auto_shrink(false)
-            .show(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = 2.0;
-                for path in &self.suspects {
-                    suspect_entry(ui, path).context_menu(|ui| {
-                        menu::begin(ui, 120.0);
-                        if menu::item(ui, "Remove").clicked() {
-                            removed = Some(path.clone());
-                            ui.close_menu();
-                        }
-                    });
-                }
-            });
-        if let Some(path) = removed {
-            self.update_suspects("save", |store| store.remove(&path));
-        }
     }
 
     fn tree_view(&mut self, ui: &mut egui::Ui) {
@@ -810,7 +756,7 @@ impl App {
             }
         }
         if let Some(paths) = added {
-            self.update_suspects("save", |store| store.add(&paths));
+            self.add_suspects(ui.ctx(), &paths);
         }
     }
 }
@@ -851,7 +797,7 @@ impl eframe::App for App {
         egui::SidePanel::left("suspects")
             .frame(chrome)
             .default_width(230.0)
-            .width_range(180.0..=360.0)
+            .width_range(sidebar::MIN_WIDTH..=360.0)
             .show(ctx, |ui| self.suspects_panel(ui));
         let content = egui::Frame::central_panel(&ctx.style()).inner_margin(8);
         egui::CentralPanel::default()
@@ -871,13 +817,17 @@ impl eframe::App for App {
                     });
                 }
             });
-        if let Some(browser) = &mut self.browser {
+        if let Some((browser, picking)) = &mut self.browser {
+            let picking = *picking;
             match browser.show(ctx) {
                 Outcome::Open => {}
                 Outcome::Closed => self.browser = None,
                 Outcome::Picked(dir) => {
-                    self.target = dir;
                     self.browser = None;
+                    match picking {
+                        Picking::Target => self.target = dir,
+                        Picking::Suspect => self.add_suspects(ctx, &[dir]),
+                    }
                 }
             }
         }
@@ -901,62 +851,6 @@ impl eframe::App for App {
 /// The Files column: a folder's file count; files leave it blank.
 fn files_cell(node: &Node) -> Option<String> {
     node.is_dir.then(|| format_count(node.files))
-}
-
-/// The "?" beside the heading of the panel: its text shows on hover, and stays after a click.
-fn suspects_help(ui: &mut egui::Ui) {
-    let id = ui.id().with("suspects help");
-    let button = egui::Button::new("?")
-        .small()
-        .corner_radius(9.0)
-        .min_size(vec2(18.0, 18.0));
-    let response = ui.add(button);
-    if response.clicked() {
-        ui.memory_mut(|memory| memory.toggle_popup(id));
-    }
-    let close = egui::PopupCloseBehavior::CloseOnClickOutside;
-    egui::popup_below_widget(ui, id, &response, close, |ui| {
-        ui.set_width(200.0);
-        // A popup justifies its text unless told otherwise.
-        ui.with_layout(egui::Layout::top_down(egui::Align::LEFT), |ui| {
-            ui.label(SUSPECTS_HELP);
-        });
-    });
-    if !ui.memory(|memory| memory.is_popup_open(id)) {
-        response.on_hover_text(SUSPECTS_HELP);
-    }
-}
-
-/// The name of a listed path and the folder that holds it; a drive root is all name.
-fn split_entry(path: &Path) -> (String, String) {
-    match (path.file_name(), path.parent()) {
-        (Some(name), Some(parent)) => (
-            name.to_string_lossy().into_owned(),
-            parent.display().to_string(),
-        ),
-        _ => (path.display().to_string(), String::new()),
-    }
-}
-
-/// One path of the usual suspects: its name, with the folder that holds it below.
-fn suspect_entry(ui: &mut egui::Ui, path: &Path) -> egui::Response {
-    let full = path.display().to_string();
-    let (name, parent) = split_entry(path);
-    let size = vec2(ui.available_width(), 40.0);
-    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
-    if response.hovered() {
-        let fill = palette::of(ui.visuals()).hover;
-        ui.painter().rect_filled(rect, 4.0, fill);
-    }
-    let width = rect.width() - 12.0;
-    let colors = palette::of(ui.visuals());
-    let name = table::elided(ui, &name, width, colors.strong, false);
-    let parent = table::elided(ui, &parent, width, colors.muted, true);
-    ui.painter()
-        .galley(rect.min + vec2(6.0, 4.0), name, colors.strong);
-    ui.painter()
-        .galley(rect.min + vec2(6.0, 22.0), parent, colors.muted);
-    response.on_hover_text(full)
 }
 
 fn push_rows(
@@ -1065,12 +959,6 @@ fn clipboard_path(path: &Path) -> String {
     } else {
         trimmed.to_owned()
     }
-}
-
-/// The paths as plain text, one per line.
-fn list_text(paths: &[PathBuf]) -> String {
-    let lines: Vec<String> = paths.iter().map(|path| clipboard_path(path)).collect();
-    lines.join("\n")
 }
 
 /// How the usual suspects came out: paths listed, shown in the tree and not found.
@@ -1421,31 +1309,10 @@ mod tests {
     }
 
     #[test]
-    fn the_copied_list_has_one_plain_path_per_line() {
-        let root = std::env::temp_dir();
-        let paths = [root.join("a b"), root.join("c")];
-        let lines = [clipboard_path(&paths[0]), clipboard_path(&paths[1])];
-        assert_eq!(list_text(&paths), lines.join("\n"));
-        assert!(!list_text(&paths).contains('"'));
-        assert_eq!(list_text(&[]), "");
-    }
-
-    #[test]
     fn only_folders_have_a_file_count() {
         let folder = node("dir", vec![node("file", vec![])]);
         assert_eq!(files_cell(&folder).as_deref(), Some("1"));
         assert_eq!(files_cell(&folder.children[0]), None);
-    }
-
-    #[test]
-    fn a_listed_path_splits_into_name_and_parent() {
-        let folder = std::env::temp_dir().join("holder");
-        let (name, parent) = split_entry(&folder.join("item"));
-        assert_eq!(name, "item");
-        assert_eq!(parent, folder.display().to_string());
-
-        let root = if cfg!(windows) { r"C:\" } else { "/" };
-        assert_eq!(split_entry(Path::new(root)), (root.into(), String::new()));
     }
 
     #[test]

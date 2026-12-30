@@ -66,7 +66,7 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 | SM-04 | Click `big`, Ctrl-click `small`. | Both rows highlighted; status bar shows "2 selected:" with total size and shares. | [ ] |
 | SM-05 | Right-click the name `small`, choose "Copy full path", paste in a text editor. | The full path of `small`, no quotes, no trailing separator. | [ ] |
 | SM-06 | Right-click `big`, "Open in Explorer". | Explorer opens with `big` selected, not entered. | [ ] |
-| SM-07 | Right-click `big`, "Add to usual suspects", then click "Scan suspects". | `big` is in the panel; tree root "Usual suspects" holds a row with its full path. | [ ] |
+| SM-07 | Right-click `big`, "Add to usual suspects", then click "Scan all". | `big` is in the panel with its size, 15.0 MB; tree root "Usual suspects" holds a row with its full path. | [ ] |
 | SM-08 | In the menu (three lines, top right) choose "Light", then "Dark", then "About"; press Esc. | The theme changes at once and the menu closes each time; About opens and closes. | [ ] |
 
 ## Choose a drive or folder
@@ -87,7 +87,7 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 | ID | Steps | Expected result | Pass |
 | --- | --- | --- | --- |
 | SC-01 | Scan a whole system drive. | Spinner with "Scanning: N folders, N files, size" and, once there are any, "N items couldn't be opened" keeps updating; the window stays responsive. | [ ] |
-| SC-02 | During that scan, try "Drives", the path field, "Choose folder…", "Scan" and "Scan suspects". | All are disabled; "Cancel" is shown. | [ ] |
+| SC-02 | During that scan, try "Drives", the path field, "Choose folder…", "Scan" and "Scan all". | All are disabled; "Cancel" is shown. | [ ] |
 | SC-03 | Click "Cancel". | "Scan cancelled" at once, no partial tree, no status bar; controls are enabled. | [ ] |
 | SC-04 | Cancel a scan, then immediately scan `T`. | The result of `T` only. | [ ] |
 | SC-05 | Scan `T`, then scan another folder. | The old tree and selection are cleared as the new scan starts. | [ ] |
@@ -130,17 +130,23 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 
 | ID | Steps | Expected result | Pass |
 | --- | --- | --- | --- |
-| US-01 | Start with no saved list. | Hint "Right-click a name in the tree to add it."; "Scan suspects" and "Copy list" disabled; no error. | [ ] |
-| US-02 | Add `big`, then add it again. | Listed once, as name over parent path; the tooltip gives the full path. | [ ] |
+| US-01 | Start with no saved list. | "Press + to add a folder."; "Scan all" and the copy icon disabled; no error. | [ ] |
+| US-02 | Add `big`, then add it again. | Listed once, as name and size over parent path, with "Already in the list." at the bottom for a few seconds; the tooltip gives the full path. | [ ] |
 | US-03 | Add `small`, restart the app. | Both entries are still listed. | [ ] |
-| US-04 | Click "Copy list", paste. | Full paths, one per line, no quotes. | [ ] |
-| US-05 | Add `big\a.bin`, click "Scan suspects". | No disk line or bar; the line reads "Usual suspects: 3 listed · 1 inside another, counted once". | [ ] |
+| US-04 | Hover over the copy icon, click it, paste. | Tooltip "Copy list"; a check mark for 2 seconds. Full paths, one per line, no quotes. | [ ] |
+| US-05 | Add `big\a.bin`, click "Scan all". | No disk line or bar; the line reads "Usual suspects: 3 listed · 1 inside another, counted once". | [ ] |
 | US-06 | In that tree, check the root row and the others. | The root "Usual suspects" has no context menu; other rows expand, select and reveal as usual, with no "% of disk". | [ ] |
-| US-07 | Add a new temporary folder, delete it in Explorer, scan suspects. | Its row says "(not found)", the line ends "1 not found"; the rest are scanned. | [ ] |
-| US-08 | Add `denied` from a scan of `T`, scan suspects. | Its row says "(access denied)", muted. | [ ] |
+| US-07 | Add a new temporary folder, delete it in Explorer, click "Scan all". | Its row in the tree says "(not found)"; in the panel it is last, with "not found"; the line ends "1 not found"; the rest are scanned. | [ ] |
+| US-08 | Add `denied` from a scan of `T`, click "Scan all". | Its row says "(access denied)", muted; the panel shows "–". | [ ] |
 | US-09 | Right-click a panel entry, "Remove". | It leaves the list and stays removed after a restart; the item on disk is untouched. | [ ] |
-| US-10 | Drag the panel's edge. | It resizes within limits; long names and paths end in an ellipsis. | [ ] |
+| US-10 | Drag the panel's edge. | It resizes within limits; at the smallest width the heading and its buttons still fit; long names and paths end in an ellipsis and never touch the size. | [ ] |
 | US-11 | Close the app, add the line `abc` to `suspects.txt`, start the app. | "Couldn't read the usual suspects list." in the panel; "Details" gives the file and the cause; the file is not overwritten. Remove the line afterwards. | [ ] |
+| US-12 | With `big` and `small` listed, restart, then scan `T`. | "–" before the scan, then sizes with `big` first. `suspects.txt` keeps its order. | [ ] |
+| US-13 | List `big\a.bin`, scan `T`, click it in the panel. | `big` opens; `a.bin` is selected and in view. | [ ] |
+| US-14 | Scan a folder without `big`, click `big` in the panel. | A hint at the bottom of the panel says to press "Scan all"; the tree does not change, and `big` keeps its size. | [ ] |
+| US-15 | Click "+", open a folder, "Choose this folder". | The folder is listed; the target in the path field is unchanged. | [ ] |
+| US-16 | Hover over an entry, then over its "×", click it. | "×" shows on hover with tooltip "Remove from list"; the entry goes, the item on disk stays. | [ ] |
+| US-17 | Press Tab until an entry has a ring, press Enter; Tab once more, press Enter. | The first selects it in the tree, the second removes it from the list. | [ ] |
 
 ## Usage bar and unseen space
 
@@ -204,6 +210,6 @@ On macOS:
 | ID | Steps | Expected result | Pass |
 | --- | --- | --- | --- |
 | RO-01 | Take the snapshot again as `du-after` and compare the two files. | No difference. | [ ] |
-| RO-02 | Note the time of `suspects.txt`; scan, browse, copy, reveal and scan suspects without adding or removing. | The file's time is unchanged. | [ ] |
+| RO-02 | Note the time of `suspects.txt`; scan, browse, copy, reveal, click entries of the panel and "Scan all" without adding or removing. | The file's time is unchanged. | [ ] |
 | RO-03 | Check the config folder and the app's folder. | Only `disk-usage/suspects.txt` was written; no settings, log or cache files. | [ ] |
 | RO-04 | Go through every button and menu. | Nothing offers to delete, move, rename or change an item. | [ ] |

@@ -12,12 +12,14 @@ A floating "Choose folder" window inside the main window.
 ## Navigation
 
 - In: "Choose folder…" in the [main window](main-window.md); it starts at
-  the current target.
-- Out: "Choose this folder" sets the target; the close button leaves it
-  unchanged; "Scan" also closes the picker.
+  the current target. "+" in the usual suspects panel opens it too.
+- Out: "Choose this folder" sets the target, or adds the folder to the usual
+  suspects; the close button leaves it
+  unchanged; "Scan" and "Scan all" also close the picker.
 
 ## Features
 
-[Choose a target](../../product/features/target-choose.md).
+[Choose a target](../../product/features/target-choose.md),
+[usual suspects](../../product/features/suspects-scan.md).
 
 On macOS this screen has not been checked by hand.
