@@ -21,3 +21,4 @@ down, they say "not recorded".
 | [0009](adr-0009-two-code-defined-themes.md) | Two code-defined themes, choice not saved | Accepted |
 | [0010](adr-0010-mit-license.md) | MIT license | Accepted |
 | [0011](adr-0011-open-repository-link.md) | The About window opens the repository address | Accepted |
+| [0012](adr-0012-icon-in-code-and-exe.md) | One mark, drawn in code and embedded in the .exe | Accepted |

@@ -21,6 +21,8 @@ const FACTS: [(&str, &str); 5] = [
 const DISCLAIMER: &str = "Provided \"as is\", without warranty of any kind. The author accepts no \
     liability for any damage or data loss. This software was written by AI and may contain errors.";
 
+/// The width and height of the icon, in points.
+pub const ICON: f32 = 64.0;
 const WIDTH: f32 = 420.0;
 const MARGIN: i8 = 28;
 const SECTION: f32 = 12.0;
@@ -75,7 +77,7 @@ pub fn show(ctx: &egui::Context, icon: &egui::TextureHandle) -> bool {
 fn title(ui: &mut egui::Ui, icon: &egui::TextureHandle) {
     let colors = palette::of(ui.visuals());
     ui.vertical_centered(|ui| {
-        ui.add(egui::Image::new((icon.id(), vec2(64.0, 64.0))));
+        ui.add(egui::Image::new((icon.id(), vec2(ICON, ICON))));
         ui.add_space(4.0);
         // The default fonts have no bold face: the name is painted twice, slightly apart.
         let font = egui::FontId::proportional(26.0);

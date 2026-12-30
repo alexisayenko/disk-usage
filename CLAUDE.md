@@ -23,8 +23,9 @@ This application must always be strictly read-only. It is a hard requirement fro
 - Do not add delete, clean-up, move or similar features.
 - Open files and directories for metadata only. Never request elevation.
 - Keep eframe persistence off. Do not use native file dialogs.
-- The only process launch is `app/src/explorer.rs` (`explorer.exe /select` on Windows,
-  `/usr/bin/open -R` on macOS), with no shell.
+- The only process launch is `app/src/explorer.rs`, with no shell: reveal (`explorer.exe /select` on
+  Windows, `/usr/bin/open -R` on macOS) and the one fixed repository address from About
+  ([ADR-0011](docs/tech/decisions/adr-0011-open-repository-link.md)).
 - Do not weaken `clippy.toml`, the lint attributes, `forbid(unsafe_code)` or
   `scanner/tests/readonly_guard.rs`. If a change needs that, stop and ask the user.
 - Tests may write only inside temporary directories.

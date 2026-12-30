@@ -50,7 +50,7 @@ release carries a Windows x64 build only; the latest macOS arm64 build is in
 
 As of 2026-12-23; none is recorded as accepted.
 
-- On Windows, 26 tests pass, clippy is clean and the app opens its window; a
+- On Windows, 45 tests pass, clippy is clean and the app opens its window; a
   scan, usual suspects, row selection and the downloaded zip have not been
   checked.
 - On macOS, `cargo test` passes (31 tests); the UI and "Reveal in Finder" have

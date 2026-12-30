@@ -1,6 +1,6 @@
 # Brand
 
-Brand identity is not decided.
+The name and the mark are decided; the typeface and wordmark are not.
 
 Folder-specific applications (favicon, web splash, social cards,
 app icons, store screenshots) are derived from the mark and
@@ -28,13 +28,15 @@ owns identity / spirit; the style guide operationalizes it.
 
 ## Current state
 
-- **Name**: Working name "Disk Usage" (window title and package `disk-usage`).
+- **Name**: "Disk Usage", decided 2026-12-30 (window title and package
+  `disk-usage`). See [Names considered](#names-considered).
 - **Visual direction**: Not decided.
   - **Palette**: One Dark and Nord Snow Storm in the app
     ([ADR-0009](../tech/decisions/adr-0009-two-code-defined-themes.md)).
   - **Texture**: Not decided.
   - **Typography**: egui default fonts; no brand typeface decided.
-  - **Mark**: Not decided.
+  - **Mark**: [`mark.svg`](mark.svg), a blue folder on a navy tile with a
+    capsule in it: white for used space, green for free space.
 - **Domain**: n/a, no domain.
 - **Wordmark / logo**: Not decided.
 
@@ -45,18 +47,30 @@ Per-folder applications live with their code.
 
 | Where it appears | Location |
 | --- | --- |
-| App icon | Window icon drawn by `app/src/style.rs`: three bars on blue. The `.exe` file has none |
-| n/a | n/a |
-| n/a | n/a |
+| Window, taskbar and About icon | Drawn by `app/src/icon.rs` |
+| `.exe` file icon | `app/icon.ico` (16 to 256 pixels), embedded by `app/build.rs` |
+| macOS file icon | None: the release is a bare binary, not an app bundle |
+
+After a change to the mark, update `app/src/icon.rs`, run
+`cargo test -p disk-usage export -- --ignored --nocapture` and copy the file it
+names over `app/icon.ico`. Tests fail while the three differ.
 
 ## Names considered
 
-Optional. Useful when the name is still in motion.
-
 | Name | Verdict |
 | --- | --- |
-| None recorded | n/a |
+| Disk Usage | Kept (2026-12-30) |
+| FolderWeight | Considered as an alternative, not adopted |
+
+Why not FolderWeight: a free Mac disk analyzer of that name,
+[FolderWeight: Disk Analyzer](https://apps.apple.com/us/app/folderweight-disk-analyzer/id6829554579),
+was released on the Mac App Store on 2026-12-19, and several small GitHub
+projects use similar names. As of 2026-12-30 the crates.io and Homebrew names
+and folderweight.com, .app and .dev looked unregistered. Trademarks were not
+checked.
+
+Distribution is GitHub releases only for now, with no Mac App Store release.
 
 ## Open questions
 
-- Mark, typeface and name lock-in are not decided.
+- Typeface and wordmark are not decided.

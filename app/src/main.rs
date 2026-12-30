@@ -6,6 +6,7 @@
 mod about;
 mod browser;
 mod explorer;
+mod icon;
 mod palette;
 mod style;
 mod suspects;
@@ -44,7 +45,7 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1000.0, 700.0])
             .with_min_inner_size([880.0, 420.0])
-            .with_icon(style::icon()),
+            .with_icon(icon::draw(256)),
         persist_window: false,
         ..Default::default()
     };
@@ -834,7 +835,8 @@ impl eframe::App for App {
         }
         if self.about {
             let icon = self.icon.get_or_insert_with(|| {
-                let icon = style::icon();
+                let side = about::ICON * ctx.pixels_per_point();
+                let icon = icon::draw(side.round() as u32);
                 let size = [icon.width as usize, icon.height as usize];
                 let image = egui::ColorImage::from_rgba_unmultiplied(size, &icon.rgba);
                 ctx.load_texture("icon", image, egui::TextureOptions::LINEAR)

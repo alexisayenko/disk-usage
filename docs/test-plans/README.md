@@ -166,6 +166,7 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 | WI-01 | Shrink the window as far as it goes. | It stops at 880 x 420; toolbar, columns and status bar do not overlap. | [ ] |
 | WI-02 | Maximise. | The path field, names and share bars widen. | [ ] |
 | WI-03 | Resize and move the window, restart. | It opens at the default 1000 x 700. | [ ] |
+| WI-04 | On Windows, look at the title bar, the taskbar, About and the `.exe` in Explorer. | All show the folder icon, with a white and green capsule on it. | [ ] |
 
 ## Long names, access-denied, links and errors
 

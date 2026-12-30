@@ -12,10 +12,12 @@ no call for it.
 | `app/src/main.rs` | window, toolbar, size tree, drive list |
 | `app/src/table.rs` | column layout, bars, icons of the tree and side list |
 | `app/src/palette.rs` | the dark and light colours |
-| `app/src/style.rs` | text sizes, spacing, window icon |
+| `app/src/style.rs` | text sizes, spacing |
+| `app/src/icon.rs` | the application icon |
+| `app/build.rs` | embeds `app/icon.ico` in the Windows executable |
 | `app/src/about.rs` | the About window |
 | `app/src/browser.rs` | in-app folder picker |
-| `app/src/explorer.rs` | reveal in Explorer or Finder |
+| `app/src/explorer.rs` | reveal in Explorer or Finder, open the repository link |
 | `app/src/suspects.rs` | the usual suspects list, the one written file |
 | `scanner/tests/readonly_guard.rs` | guards the read-only rule |
 
