@@ -1,7 +1,7 @@
 //! The two colour themes, from the published values of Atom's One Dark and of Nord (Snow Storm
 //! backgrounds with Polar Night text). Some text shades are adjusted to stay readable.
 
-use eframe::egui::{self, Color32, Stroke, Theme};
+use eframe::egui::{self, epaint::FontColorTransferFunction, Color32, Stroke, Theme};
 
 pub struct Palette {
     /// Background of the tree.
@@ -89,6 +89,9 @@ pub fn of(visuals: &egui::Visuals) -> &'static Palette {
 }
 
 fn visuals(mut visuals: egui::Visuals, p: &Palette) -> egui::Visuals {
+    // Letters keep their shape at every size, and the same strength in both themes.
+    visuals.text_options.font_hinting = false;
+    visuals.text_options.color_transfer_function = FontColorTransferFunction::Gamma(0.55);
     visuals.menu_corner_radius = egui::CornerRadius::same(8);
     visuals.popup_shadow = egui::Shadow {
         offset: [0, 4],

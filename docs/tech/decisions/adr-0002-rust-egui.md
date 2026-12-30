@@ -6,8 +6,9 @@ Status: Accepted · 2026-12-23 · Task: none (predates the task files)
 
 - Rust, as a Cargo workspace of two crates: `scanner` (library, parallel with
   rayon) and `app` (desktop UI, package `disk-usage`).
-- UI: eframe/egui 0.31, with default features off and only `default_fonts`
-  and `glow` on, so eframe persistence is not compiled in.
+- UI: eframe/egui 0.38, with default features off and only `clipboard`,
+  `default_fonts`, `glow` and egui's `monochrome_emoji_fonts` (the arrows of the
+  tree) on, so eframe persistence and link opening are not compiled in.
 - Windows builds use the MSVC toolchain.
 
 ## Consequences

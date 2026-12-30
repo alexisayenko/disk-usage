@@ -173,16 +173,16 @@ impl App {
             return;
         }
         repaint_after(ui, left);
-        egui::TopBottomPanel::bottom("suspects hint")
+        egui::Panel::bottom("suspects hint")
             .frame(egui::Frame::new())
             .show_separator_line(false)
-            .show_inside(ui, |ui| ui.label(egui::RichText::new(text).small()));
+            .show(ui, |ui| ui.label(egui::RichText::new(text).small()));
     }
 
     fn entries(&mut self, ui: &mut egui::Ui) {
         let mut jump = None;
         let mut removed = None;
-        egui::ScrollArea::vertical()
+        crate::style::scroll_area()
             .auto_shrink(false)
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
@@ -199,7 +199,7 @@ impl App {
                         menu::begin(ui, 120.0);
                         if menu::item(ui, "Remove").clicked() {
                             removed = Some(path.clone());
-                            ui.close_menu();
+                            ui.close();
                         }
                     });
                 }
@@ -320,15 +320,15 @@ fn entry(ui: &mut egui::Ui, path: &Path, found: Option<Found>) -> (egui::Respons
     let size = size_text(found);
     let (_, rect) = ui.allocate_space(vec2(ui.available_width(), ENTRY_HEIGHT));
     // Tied to the path, so that the focus follows it when the order changes.
-    let id = ui.id().with(path);
+    let id = ui.scope_id().with(path);
     let row = ui.interact(rect, id, egui::Sense::click());
     let info = format!("{name}, {size}");
-    row.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &info));
+    row.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &info));
     let center = pos2(rect.right() - PADDING - CROSS / 2.0, rect.bottom() - 11.0);
     let at = Rect::from_center_size(center, vec2(CROSS, CROSS));
     let cross = ui.interact(at, id.with("remove"), egui::Sense::click());
     let info = "Remove from list";
-    cross.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, info));
+    cross.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, info));
 
     let hovered = ui.rect_contains_pointer(rect);
     let focused = row.has_focus() || cross.has_focus();
@@ -423,24 +423,20 @@ fn add_button(ui: &mut egui::Ui) -> egui::Response {
 
 /// The "?" beside the heading: its text shows on hover, and stays after a click.
 fn help(ui: &mut egui::Ui) {
-    let id = ui.id().with("suspects help");
+    let id = ui.scope_id().with("suspects help");
     let button = egui::Button::new("?")
         .small()
         .corner_radius(9.0)
         .min_size(vec2(18.0, 18.0));
     let response = ui.add(button);
-    if response.clicked() {
-        ui.memory_mut(|memory| memory.toggle_popup(id));
-    }
-    let close = egui::PopupCloseBehavior::CloseOnClickOutside;
-    egui::popup_below_widget(ui, id, &response, close, |ui| {
-        ui.set_width(200.0);
-        // A popup justifies its text unless told otherwise.
-        ui.with_layout(egui::Layout::top_down(egui::Align::LEFT), |ui| {
+    egui::Popup::from_toggle_button_response(&response)
+        .id(id)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| {
+            ui.set_width(200.0);
             ui.label(HELP);
         });
-    });
-    if !ui.memory(|memory| memory.is_popup_open(id)) {
+    if !egui::Popup::is_id_open(ui.ctx(), id) {
         response.on_hover_text(HELP);
     }
 }

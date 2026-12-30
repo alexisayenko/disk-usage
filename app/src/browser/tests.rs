@@ -19,8 +19,8 @@ impl Picker {
         };
         for _ in 0..3 {
             let browser = &mut picker.browser;
-            picker.screen.frame(Vec::new(), &mut |ctx| {
-                browser.show(ctx);
+            picker.screen.frame(Vec::new(), &mut |ui| {
+                browser.show(ui.ctx(), egui::Pos2::ZERO);
             });
         }
         picker
@@ -29,14 +29,13 @@ impl Picker {
     fn click_at(&mut self, pos: egui::Pos2) {
         let (browser, outcome) = (&mut self.browser, &mut self.outcome);
         *outcome = Outcome::Open;
-        self.screen.click(
-            pos,
-            PointerButton::Primary,
-            &mut |ctx| match browser.show(ctx) {
+        self.screen
+            .click(pos, PointerButton::Primary, &mut |ui| match browser
+                .show(ui.ctx(), egui::Pos2::ZERO)
+            {
                 Outcome::Open => {}
                 other => *outcome = other,
-            },
-        );
+            });
     }
 
     fn click(&mut self, text: &str) {
@@ -98,7 +97,7 @@ fn a_root_has_no_way_up() {
 fn the_cross_closes_without_a_choice() {
     let tmp = tempfile::tempdir().unwrap();
     let mut picker = Picker::new(tmp.path().to_path_buf());
-    let id = egui::Id::new("Choose folder");
+    let id = egui::Id::unique("Choose folder");
     let window = picker.screen.ctx.memory(|memory| memory.area_rect(id));
     let title = picker.screen.at("Choose folder").center().y;
     picker.click_at(pos2(window.unwrap().right() - 16.0, title));

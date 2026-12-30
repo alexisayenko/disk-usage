@@ -126,9 +126,10 @@ fn texts(ctx: &egui::Context, draw: impl FnMut(&mut egui::Ui)) -> Vec<String> {
         ..Default::default()
     };
     let mut draw = draw;
-    let output = ctx.run(input, |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| draw(ui));
+    let mut output = ctx.run_ui(input, |ui| {
+        egui::CentralPanel::default().show(ui, |ui| draw(ui));
     });
+    output.textures_delta.clear();
     let shapes = output.shapes.iter().map(|clipped| &clipped.shape);
     shapes
         .filter_map(|shape| match shape {
@@ -301,7 +302,7 @@ fn the_theme_follows_the_system_until_chosen() {
     for (theme, _) in THEMES {
         ctx.set_theme(theme);
         assert_eq!(chosen(&ctx), theme);
-        let background = ctx.style().visuals.panel_fill;
+        let background = ctx.global_style().visuals.panel_fill;
         match theme {
             egui::ThemePreference::Light => assert_eq!(background, palette::LIGHT.background),
             egui::ThemePreference::Dark => assert_eq!(background, palette::DARK.background),
@@ -344,19 +345,23 @@ impl Screen {
         }
     }
 
-    pub fn frame(&mut self, events: Vec<Event>, draw: &mut dyn FnMut(&egui::Context)) {
+    pub fn frame(&mut self, events: Vec<Event>, draw: &mut dyn FnMut(&mut egui::Ui)) {
         self.time += 0.1;
+        let mut all = vec![Event::ModifiersChanged(self.modifiers)];
+        all.extend(events);
         let input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
             time: Some(self.time),
-            modifiers: self.modifiers,
-            events,
+            events: all,
             ..Default::default()
         };
-        let output = self.ctx.run(input, |ctx| draw(ctx));
+        let mut output = self.ctx.run_ui(input, |ui| draw(ui));
+        output.textures_delta.clear();
         for command in output.platform_output.commands {
             match command {
                 egui::OutputCommand::CopyText(text) => self.copied.push(text),
+                // Only Linux acts on it.
+                egui::OutputCommand::TextSelectionSettled(_) => {}
                 other => panic!("unexpected {other:?}"),
             }
         }
@@ -371,12 +376,7 @@ impl Screen {
             .collect();
     }
 
-    pub fn click(
-        &mut self,
-        pos: Pos2,
-        button: PointerButton,
-        draw: &mut dyn FnMut(&egui::Context),
-    ) {
+    pub fn click(&mut self, pos: Pos2, button: PointerButton, draw: &mut dyn FnMut(&mut egui::Ui)) {
         let modifiers = self.modifiers;
         let event = |pressed| Event::PointerButton {
             pos,
@@ -455,7 +455,7 @@ impl Window {
 
     fn frame(&mut self, events: Vec<Event>) {
         let app = &mut self.app;
-        self.screen.frame(events, &mut |ctx| app.show(ctx));
+        self.screen.frame(events, &mut |ui| app.show(ui));
     }
 
     fn frames(&mut self) {
@@ -465,7 +465,7 @@ impl Window {
 
     fn click_at(&mut self, pos: Pos2, button: PointerButton) {
         let app = &mut self.app;
-        self.screen.click(pos, button, &mut |ctx| app.show(ctx));
+        self.screen.click(pos, button, &mut |ui| app.show(ui));
     }
 
     fn click(&mut self, text: &str) {
@@ -742,7 +742,7 @@ fn the_picker_chooses_a_target_or_a_suspect() {
 #[test]
 fn the_menu_switches_the_theme() {
     let mut window = Window::new();
-    let background = |window: &Window| window.screen.ctx.style().visuals.panel_fill;
+    let background = |window: &Window| window.screen.ctx.global_style().visuals.panel_fill;
     for (name, theme, expected) in [
         (
             "Dark",
@@ -929,8 +929,8 @@ fn the_menu_asks_to_reveal_the_path_of_its_row() {
     let mut screen = Screen::new();
     let mut actions = RowActions::default();
     // Drawn on its own, so that nothing carries the request out.
-    let mut draw = |ctx: &egui::Context| {
-        egui::CentralPanel::default().show(ctx, |ui| name_menu(ui, &path, &row, &mut actions));
+    let mut draw = |ui: &mut egui::Ui| {
+        egui::CentralPanel::default().show(ui, |ui| name_menu(ui, &path, &row, &mut actions));
     };
     screen.frame(Vec::new(), &mut draw);
     let label = screen.at(explorer::LABEL).center();
@@ -949,8 +949,8 @@ fn a_failed_reveal_leaves_the_tree_and_shows_a_notice() {
     };
     let app = &mut window.app;
     let mut actions = Some(actions);
-    window.screen.frame(Vec::new(), &mut |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    window.screen.frame(Vec::new(), &mut |ui| {
+        egui::CentralPanel::default().show(ui, |ui| {
             app.apply(ui, actions.take().unwrap_or_default());
         });
     });

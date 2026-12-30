@@ -67,16 +67,17 @@ impl Panel {
         };
         let mut width = 0.0;
         let app = &mut self.app;
-        let output = self.ctx.run(input, |ctx| {
-            width = egui::SidePanel::left("suspects")
+        let mut output = self.ctx.run_ui(input, |ui| {
+            width = egui::Panel::left("suspects")
                 .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 8)))
-                .default_width(MIN_WIDTH)
-                .width_range(MIN_WIDTH..=360.0)
-                .show(ctx, |ui| app.suspects_panel(ui))
+                .default_size(MIN_WIDTH)
+                .size_range(MIN_WIDTH..=360.0)
+                .show(ui, |ui| app.suspects_panel(ui))
                 .response
                 .rect
                 .width();
         });
+        output.textures_delta.clear();
         for command in output.platform_output.commands {
             if let egui::OutputCommand::CopyText(text) = command {
                 self.copied.push(text);
@@ -87,7 +88,8 @@ impl Panel {
             .iter()
             .filter_map(|clipped| match &clipped.shape {
                 egui::Shape::Text(text) if !text.galley.text().is_empty() => {
-                    Some((text.galley.text().to_owned(), text.visual_bounding_rect()))
+                    let rect = text.galley.rect.translate(text.pos.to_vec2());
+                    Some((text.galley.text().to_owned(), rect))
                 }
                 _ => None,
             })

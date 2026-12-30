@@ -449,8 +449,8 @@ impl App {
 
     /// The menu at the right edge, with the theme switch and About.
     fn menu_button(&mut self, ui: &mut egui::Ui) {
-        let id = egui::Id::new(MENU);
-        let open = ui.memory(|memory| memory.is_popup_open(id));
+        let id = egui::Id::unique(MENU);
+        let open = egui::Popup::is_id_open(ui.ctx(), id);
         let mut button = egui::Button::new("").min_size(vec2(32.0, 28.0));
         if open {
             button = button.fill(palette::of(ui.visuals()).selected);
@@ -577,9 +577,9 @@ impl App {
     }
 
     fn handle_keys(&mut self, ctx: &egui::Context) {
-        let menu = ctx.memory(|memory| memory.is_popup_open(egui::Id::new(MENU)));
+        let menu = egui::Popup::is_id_open(ctx, egui::Id::unique(MENU));
         let window = self.about || self.browser.is_some() || details::is_open(ctx);
-        if menu || window || ctx.wants_keyboard_input() {
+        if menu || window || ctx.egui_wants_keyboard_input() {
             return;
         }
         let Some(tree) = &self.tree else {
@@ -642,7 +642,7 @@ impl App {
         let widths = Widths::measure(ui, &format_count(tree.files));
         table::header(ui, &widths);
         let reveal_selected = std::mem::take(&mut self.reveal_selected);
-        let mut area = egui::ScrollArea::vertical()
+        let mut area = style::scroll_area()
             .auto_shrink(false)
             .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible);
         if let Some(offset) = self.offset_to_cursor().filter(|_| reveal_selected) {
@@ -654,7 +654,7 @@ impl App {
                 self.show_row(ui, tree, &widths, (position, row), &mut actions);
             }
         });
-        self.scroll = (output.state.offset.y, output.inner_rect.height());
+        self.scroll = (output.state.clamped_offset().y, output.inner_rect.height());
         self.apply(ui, actions);
     }
 
@@ -750,7 +750,7 @@ impl App {
 
     /// The arrow that opens and closes a folder.
     fn folder_toggle(&self, ui: &mut egui::Ui, at: Rect, row: &Row, actions: &mut RowActions) {
-        let id = ui.id().with(("toggle", &row.index));
+        let id = ui.scope_id().with(("toggle", &row.index));
         let toggle = ui.interact(at, id, egui::Sense::click());
         let icon = if self.expanded.contains(&row.index) {
             "⏷"
@@ -840,10 +840,10 @@ fn listed_name(
     let (mut name, parent) = sidebar::split_entry(path);
     name.push_str(note);
     let at = table::name_and_parent(ui, area, &name, &parent, color);
-    let id = ui.id().with(("listed", &row.index));
+    let id = ui.scope_id().with(("listed", &row.index));
     let response = ui.interact(at, id, egui::Sense::click());
     let full = path.display().to_string();
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, &full));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &full));
     response.on_hover_text(full)
 }
 
@@ -852,67 +852,71 @@ fn name_menu(ui: &mut egui::Ui, path: &Path, row: &Row, actions: &mut RowActions
     menu::begin(ui, 190.0);
     if menu::item(ui, explorer::LABEL).clicked() {
         actions.reveal = Some(path.to_path_buf());
-        ui.close_menu();
+        ui.close();
     }
     if menu::item(ui, "Copy full path").clicked() {
         actions.copy = Some(clipboard_path(path));
-        ui.close_menu();
+        ui.close();
     }
     if menu::item(ui, "Add to usual suspects").clicked() {
         actions.add = Some(row.index.clone());
-        ui.close_menu();
+        ui.close();
     }
 }
 
 impl eframe::App for App {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        self.show(ctx);
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.show(ui);
     }
 }
 
 impl App {
     /// Draws one frame of the window.
-    fn show(&mut self, ctx: &egui::Context) {
+    fn show(&mut self, ui: &mut egui::Ui) {
+        let ctx = &ui.ctx().clone();
         self.poll_scan();
-        let colors = palette::of(&ctx.style().visuals);
-        let chrome = egui::Frame::new()
-            .fill(colors.chrome)
-            .inner_margin(egui::Margin::symmetric(12, 8));
-        egui::TopBottomPanel::top("toolbar")
-            .frame(chrome)
-            .show(ctx, |ui| self.toolbar(ui));
+        let colors = palette::of(&ctx.global_style().visuals);
+        // Panels leave the strip of their separator line unpainted.
+        ui.painter().rect_filled(ui.max_rect(), 0.0, colors.chrome);
+        let chrome = egui::Frame::new().fill(colors.chrome);
+        // A panel adds a point for its separator line, so that side is one point narrower.
+        let margin = egui::Margin::symmetric(12, 8);
+        let (mut toolbar, mut status, mut side) = (margin, egui::Margin::symmetric(12, 4), margin);
+        (toolbar.bottom, status.top, side.right) = (7, 3, 11);
+        egui::Panel::top("toolbar")
+            .frame(chrome.inner_margin(toolbar))
+            .show(ui, |ui| self.toolbar(ui));
         self.handle_keys(ctx);
         if self.tree.is_some() {
-            egui::TopBottomPanel::bottom("status")
-                .frame(chrome.inner_margin(egui::Margin::symmetric(12, 4)))
-                .show(ctx, |ui| self.status_bar(ui));
+            egui::Panel::bottom("status")
+                .frame(chrome.inner_margin(status))
+                .show(ui, |ui| self.status_bar(ui));
         }
-        egui::SidePanel::left("suspects")
-            .frame(chrome)
-            .default_width(230.0)
-            .width_range(sidebar::MIN_WIDTH..=360.0)
-            .show(ctx, |ui| self.suspects_panel(ui));
-        let content = egui::Frame::central_panel(&ctx.style()).inner_margin(8);
-        egui::CentralPanel::default()
-            .frame(content)
-            .show(ctx, |ui| {
-                if self.tree.is_some() {
-                    self.tree_view(ui);
-                } else if let Some(problem) = &self.failure {
-                    ui.vertical_centered(|ui| {
-                        ui.add_space((ui.available_height() / 2.0 - 32.0).max(0.0));
-                        ui.label(&problem.text);
-                        details::button(ui, problem);
-                    });
-                } else if self.scan.is_none() {
-                    ui.centered_and_justified(|ui| {
-                        ui.label(&self.status);
-                    });
-                }
-            });
+        egui::Panel::left("suspects")
+            .frame(chrome.inner_margin(side))
+            .default_size(230.0)
+            .size_range(sidebar::MIN_WIDTH..=360.0)
+            .show(ui, |ui| self.suspects_panel(ui));
+        let corner = ui.available_rect_before_wrap().min;
+        let content = egui::Frame::central_panel(&ctx.global_style()).inner_margin(8);
+        egui::CentralPanel::default().frame(content).show(ui, |ui| {
+            if self.tree.is_some() {
+                self.tree_view(ui);
+            } else if let Some(problem) = &self.failure {
+                ui.vertical_centered(|ui| {
+                    ui.add_space((ui.available_height() / 2.0 - 32.0).max(0.0));
+                    ui.label(&problem.text);
+                    details::button(ui, problem);
+                });
+            } else if self.scan.is_none() {
+                ui.centered_and_justified(|ui| {
+                    ui.label(&self.status);
+                });
+            }
+        });
         if let Some((browser, picking)) = &mut self.browser {
             let picking = *picking;
-            match browser.show(ctx) {
+            match browser.show(ctx, corner) {
                 Outcome::Open => {}
                 Outcome::Closed => self.browser = None,
                 Outcome::Picked(dir) => {

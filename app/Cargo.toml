@@ -5,7 +5,9 @@ edition = "2021"
 license = "MIT"
 
 [dependencies]
-eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow"] }
+eframe = { version = "0.38.1", default-features = false, features = ["clipboard", "default_fonts", "glow"] }
+# Only for its fonts, which hold the arrows of the tree. eframe has no feature for them.
+egui = { version = "0.38.1", default-features = false, features = ["monochrome_emoji_fonts"] }
 fs4 = "1"
 scanner = { path = "../scanner" }
 

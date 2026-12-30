@@ -50,14 +50,26 @@ impl Browser {
         self.dir = dir;
     }
 
-    pub fn show(&mut self, ctx: &egui::Context) -> Outcome {
+    pub fn show(&mut self, ctx: &egui::Context, corner: egui::Pos2) -> Outcome {
+        let title = egui::Frame::window(&ctx.global_style());
+        // Wider on the left, so that the close button does not push the title off the centre.
+        let margin = egui::Margin {
+            left: 38,
+            right: 11,
+            top: 10,
+            bottom: 10,
+        };
         let mut open = true;
         let mut outcome = Outcome::Open;
         let mut next = None;
         egui::Window::new("Choose folder")
+            .id(egui::Id::unique("Choose folder"))
             .open(&mut open)
             .collapsible(false)
-            .default_size([500.0, 400.0])
+            .drag_area(egui::WindowDrag::Anywhere)
+            .title_frame(title.inner_margin(margin))
+            .default_pos(corner + egui::vec2(16.0, 16.0))
+            .default_size([514.0, 455.0])
             .show(ctx, |ui| {
                 ui.label(self.dir.display().to_string());
                 ui.horizontal(|ui| {
@@ -76,7 +88,7 @@ impl Browser {
                 }
                 ui.separator();
                 let height = ui.spacing().interact_size.y;
-                egui::ScrollArea::vertical().auto_shrink(false).show_rows(
+                crate::style::scroll_area().auto_shrink(false).show_rows(
                     ui,
                     height,
                     self.folders.len(),

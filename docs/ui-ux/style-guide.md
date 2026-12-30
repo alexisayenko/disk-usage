@@ -57,7 +57,7 @@ rationale per rule so future-us can revisit.
 
 ### Motion
 
-- Durations: egui defaults.
+- Durations: 1/12 s, set in `app/src/style.rs`; scroll areas have no fade at the edges.
 - Easing: n/a.
 
 ### Interaction

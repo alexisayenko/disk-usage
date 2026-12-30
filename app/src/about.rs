@@ -67,32 +67,32 @@ pub const COPY_SIZE: f32 = 28.0;
 
 /// What the window remembers while it is open.
 fn copied() -> egui::Id {
-    egui::Id::new("about copied")
+    egui::Id::unique("about copied")
 }
 
 fn failed() -> egui::Id {
-    egui::Id::new("about failed")
+    egui::Id::unique("about failed")
 }
 
 fn reading() -> egui::Id {
-    egui::Id::new("about license")
+    egui::Id::unique("about license")
 }
 
 /// Shows the window and returns whether to close it: "Close", Esc or a click outside. On the
 /// license page, "Back" and Esc return to the first page instead.
 pub fn show(ctx: &egui::Context, icon: &egui::TextureHandle) -> bool {
     let license = ctx.data(|data| data.get_temp(reading()).unwrap_or(false));
-    let frame = egui::Frame::popup(&ctx.style()).inner_margin(MARGIN);
-    let modal = egui::Modal::new(egui::Id::new("about"))
+    let frame = egui::Frame::popup(&ctx.global_style()).inner_margin(MARGIN);
+    let modal = egui::Modal::new(egui::Id::unique("about"))
         .frame(frame)
         .show(ctx, |ui| {
             ui.set_width(WIDTH);
             // Scrolls only in a window too low to hold it all.
-            let height = ui.ctx().screen_rect().height() - 2.0 * f32::from(MARGIN) - 16.0;
+            let height = ui.ctx().content_rect().height() - 2.0 * f32::from(MARGIN) - 16.0;
             if license {
                 return license_page(ui, height);
             }
-            egui::ScrollArea::vertical()
+            crate::style::scroll_area()
                 .max_height(height)
                 // Without this the area keeps the low height of its first pass.
                 .min_scrolled_height(height)
@@ -148,7 +148,7 @@ fn license_page(ui: &mut egui::Ui, height: f32) -> bool {
     ui.add_space(SECTION);
     // What the heading and the button leave.
     let height = height - 90.0;
-    egui::ScrollArea::vertical()
+    crate::style::scroll_area()
         .id_salt("license")
         .max_height(height)
         .min_scrolled_height(height)
@@ -289,15 +289,15 @@ pub fn copy_button(ui: &mut egui::Ui, done: bool, hint: &str) -> egui::Response 
         let sheet = |offset: f32| {
             egui::Rect::from_center_size(center + vec2(offset, offset), vec2(9.0, 11.0))
         };
-        painter.rect_stroke(sheet(-2.0), 2.0, stroke, egui::StrokeKind::Middle);
-        // Filled, so that it covers the sheet behind.
-        painter.rect(
-            sheet(2.0),
-            2.0,
-            visuals.weak_bg_fill,
-            stroke,
-            egui::StrokeKind::Middle,
-        );
+        let kind = egui::StrokeKind::Middle;
+        let (back, front) = (sheet(-2.0), sheet(2.0));
+        // Only what shows around the front sheet, as a disabled button is see-through.
+        let (above, below) = painter.clip_rect().split_top_bottom_at_y(front.top());
+        for part in [above, below.with_max_x(front.left())] {
+            let painter = painter.with_clip_rect(part);
+            painter.rect_stroke(back, 2.0, stroke, kind);
+        }
+        painter.rect_stroke(front, 2.0, stroke, kind);
     }
     response.on_hover_text(if done { "Copied" } else { hint })
 }
@@ -352,7 +352,7 @@ mod tests {
     #[test]
     fn esc_leaves_the_license_before_it_closes_the_window() {
         let ctx = egui::Context::default();
-        let image = egui::ColorImage::new([1, 1], egui::Color32::WHITE);
+        let image = egui::ColorImage::filled([1, 1], egui::Color32::WHITE);
         let icon = ctx.load_texture("icon", image, egui::TextureOptions::LINEAR);
         let frame = |events| {
             let input = egui::RawInput {
@@ -360,7 +360,8 @@ mod tests {
                 ..Default::default()
             };
             let mut close = false;
-            let _ = ctx.run(input, |ctx| close = show(ctx, &icon));
+            let output = ctx.run_ui(input, |ui| close = show(ui.ctx(), &icon));
+            output.drop_without_applying_deltas();
             close
         };
         let escape = || {
@@ -390,13 +391,14 @@ mod tests {
                 ..Default::default()
             };
             let mut clicked = false;
-            let _ = ctx.run(input, |ctx| {
-                egui::CentralPanel::default().show(ctx, |ui| {
+            let output = ctx.run_ui(input, |ui| {
+                egui::CentralPanel::default().show(ui, |ui| {
                     let response = copy_button(ui, false, "Copy link");
                     rect = response.rect;
                     clicked = response.clicked();
                 });
             });
+            output.drop_without_applying_deltas();
             (rect, clicked)
         };
         let (rect, _) = frame(Vec::new());
@@ -423,15 +425,17 @@ mod tests {
         let mut icon = None;
         // The first frames only measure.
         for _ in 0..4 {
-            let _ = ctx.run(input.clone(), |ctx| {
+            let output = ctx.run_ui(input.clone(), |ui| {
+                let ctx = ui.ctx();
                 let icon = icon.get_or_insert_with(|| {
-                    let image = egui::ColorImage::new([1, 1], egui::Color32::WHITE);
+                    let image = egui::ColorImage::filled([1, 1], egui::Color32::WHITE);
                     ctx.load_texture("icon", image, egui::TextureOptions::LINEAR)
                 });
                 assert!(!show(ctx, icon));
             });
+            output.drop_without_applying_deltas();
         }
-        ctx.memory(|memory| memory.area_rect(egui::Id::new("about")))
+        ctx.memory(|memory| memory.area_rect(egui::Id::unique("about")))
             .unwrap()
             .size()
     }

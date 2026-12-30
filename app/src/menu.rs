@@ -17,35 +17,25 @@ const CHECKED_TEXT: f32 = 32.0;
 /// Shows `contents` below `button`, right-aligned to it, while the popup `id` is open. A click on
 /// the button opens and closes it; a click outside, Esc or `true` from `contents` closes it.
 pub fn popup(button: &egui::Response, id: egui::Id, contents: impl FnOnce(&mut egui::Ui) -> bool) {
-    let ctx = &button.ctx;
-    if button.clicked() {
-        ctx.memory_mut(|memory| memory.toggle_popup(id));
-    }
-    if !ctx.memory(|memory| memory.is_popup_open(id)) {
-        return;
-    }
-    let frame = egui::Frame::menu(&ctx.style());
+    let frame = egui::Frame::menu(&button.ctx.global_style());
     let width = WIDTH - frame.total_margin().sum().x;
-    let area = egui::Area::new(id)
-        .kind(egui::UiKind::Menu)
-        .order(egui::Order::Foreground)
-        .pivot(Align2::RIGHT_TOP)
-        .fixed_pos(button.rect.right_bottom() + vec2(0.0, GAP))
-        .default_width(WIDTH)
+    egui::Popup::from_toggle_button_response(button)
+        .id(id)
+        .kind(egui::PopupKind::Menu)
+        .align(egui::RectAlign::BOTTOM_END)
+        .align_alternatives(&[])
+        .gap(GAP)
+        .width(WIDTH)
         // A clickable area would be an invisible stop for Tab.
         .sense(Sense::hover())
-        .show(ctx, |ui| {
-            frame
-                .show(ui, |ui| {
-                    begin(ui, width);
-                    contents(ui)
-                })
-                .inner
+        .frame(frame)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| {
+            begin(ui, width);
+            if contents(ui) {
+                ui.close();
+            }
         });
-    let outside = button.clicked_elsewhere() && area.response.clicked_elsewhere();
-    if area.inner || outside || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-        ctx.memory_mut(|memory| memory.close_popup());
-    }
 }
 
 /// Sets the width of a menu's rows, and stacks them without gaps.
@@ -92,10 +82,8 @@ fn row(ui: &mut egui::Ui, text: &str, indent: f32, current: Option<bool>) -> egu
     let size = vec2(ui.available_width(), ROW_HEIGHT);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     response.widget_info(|| match current {
-        Some(current) => {
-            egui::WidgetInfo::selected(egui::WidgetType::RadioButton, true, current, text)
-        }
-        None => egui::WidgetInfo::labeled(egui::WidgetType::Button, true, text),
+        Some(current) => egui::WidgetInfo::selected(egui::Role::RadioButton, true, current, text),
+        None => egui::WidgetInfo::labeled(egui::Role::Button, true, text),
     });
     let colors = palette::of(ui.visuals());
     let painter = ui.painter();
@@ -147,12 +135,12 @@ mod tests {
             ..Default::default()
         };
         let mut drawn = Drawn::default();
-        let _ = ctx.run(input, |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = ctx.run_ui(input, |ui| {
+            egui::CentralPanel::default().show(ui, |ui| {
                 let layout = egui::Layout::right_to_left(egui::Align::Min);
                 let button = ui.with_layout(layout, |ui| ui.button("Menu")).inner;
                 drawn.button = Some(button.rect);
-                popup(&button, egui::Id::new(ID), |ui| {
+                popup(&button, egui::Id::unique(ID), |ui| {
                     heading(ui, "Theme");
                     let rows = [
                         choice(ui, "Light", true),
@@ -165,6 +153,7 @@ mod tests {
                 });
             });
         });
+        output.drop_without_applying_deltas();
         drawn
     }
 
@@ -190,7 +179,7 @@ mod tests {
     }
 
     fn is_open(ctx: &egui::Context) -> bool {
-        ctx.memory(|memory| memory.is_popup_open(egui::Id::new(ID)))
+        egui::Popup::is_id_open(ctx, egui::Id::unique(ID))
     }
 
     /// A context with the menu open, and what its last frame drew.
@@ -211,7 +200,7 @@ mod tests {
         let (ctx, drawn) = opened();
         let button = drawn.button.unwrap();
         let menu = ctx
-            .memory(|memory| memory.area_rect(egui::Id::new(ID)))
+            .memory(|memory| memory.area_rect(egui::Id::unique(ID)))
             .unwrap();
         assert!((menu.width() - WIDTH).abs() <= 1.0, "{menu:?}");
         assert!((menu.right() - button.right()).abs() <= 1.0, "{menu:?}");

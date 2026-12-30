@@ -31,7 +31,7 @@ impl Problem {
 type Open = (String, bool);
 
 fn id() -> egui::Id {
-    egui::Id::new("details")
+    egui::Id::unique("details")
 }
 
 pub fn is_open(ctx: &egui::Context) -> bool {
@@ -59,7 +59,7 @@ pub fn show(ctx: &egui::Context) {
     let Some((report, copied)) = ctx.data(|data| data.get_temp::<Open>(id())) else {
         return;
     };
-    let frame = egui::Frame::popup(&ctx.style()).inner_margin(20);
+    let frame = egui::Frame::popup(&ctx.global_style()).inner_margin(20);
     let modal = egui::Modal::new(id()).frame(frame).show(ctx, |ui| {
         ui.set_width(WIDTH);
         ui.horizontal(|ui| {
@@ -79,7 +79,7 @@ pub fn show(ctx: &egui::Context) {
             .corner_radius(6.0)
             .inner_margin(10)
             .show(ui, |ui| {
-                egui::ScrollArea::vertical()
+                crate::style::scroll_area()
                     .max_height(TEXT_HEIGHT)
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
@@ -114,7 +114,7 @@ mod tests {
     #[test]
     fn esc_closes_the_details_but_not_the_window_below() {
         let ctx = egui::Context::default();
-        let image = egui::ColorImage::new([1, 1], egui::Color32::WHITE);
+        let image = egui::ColorImage::filled([1, 1], egui::Color32::WHITE);
         let icon = ctx.load_texture("icon", image, egui::TextureOptions::LINEAR);
         let frame = |events| {
             let input = egui::RawInput {
@@ -122,10 +122,11 @@ mod tests {
                 ..Default::default()
             };
             let mut close = false;
-            let _ = ctx.run(input, |ctx| {
-                close = about::show(ctx, &icon);
-                show(ctx);
+            let output = ctx.run_ui(input, |ui| {
+                close = about::show(ui.ctx(), &icon);
+                show(ui.ctx());
             });
+            output.drop_without_applying_deltas();
             close
         };
         let escape = || {

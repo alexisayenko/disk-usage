@@ -33,7 +33,7 @@ Don't pre-create — extract on first real entry. See
 
 ## Stack
 
-Rust, eframe/egui 0.31 and rayon; Windows 11 and macOS. See
+Rust, eframe/egui 0.38 and rayon; Windows 11 and macOS. See
 [`architecture.md`](architecture.md) and [`decisions/`](decisions/README.md).
 
 ## Deploy and CI

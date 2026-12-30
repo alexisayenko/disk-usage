@@ -27,8 +27,8 @@ There is no elevation, and no delete, clean-up or move feature.
 ## Limits
 
 - The guard and lints cover the `app` and `scanner` sources, not dependencies.
-  eframe 0.31 enables clipboard and link-opening support in `egui-winit`
-  (the `arboard` and `webbrowser` crates). The app code creates no `egui::Hyperlink`; its three web
+  The app turns on clipboard support in `egui-winit` (the `arboard` crate) and leaves its
+  link-opening support off. The app code creates no `egui::Hyperlink`; its three web
   links are [ADR-0013](adr-0013-three-fixed-web-addresses.md).
 - Some `clippy.toml` entries name Windows-only symlink functions, so clippy on
   macOS warns that they are unreachable. The guard test still rejects

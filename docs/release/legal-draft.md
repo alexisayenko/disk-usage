@@ -14,7 +14,7 @@ Not legal advice; every `TO CONFIRM` is open until verified.
 
 Source check, 2026-12-23: the `app` and `scanner` code has no network calls and
 writes one file, the usual suspects list. Dependencies were not audited, and `egui-winit` includes
-clipboard and link-opening support.
+clipboard support.
 
 ## Privacy
 
