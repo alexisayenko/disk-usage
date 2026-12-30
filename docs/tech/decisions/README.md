@@ -19,3 +19,4 @@ down, they say "not recorded".
 | [0007](adr-0007-links-not-followed.md) | Links are not followed | Accepted |
 | [0008](adr-0008-usual-suspects-list.md) | One written file, the usual suspects list | Accepted |
 | [0009](adr-0009-two-code-defined-themes.md) | Two code-defined themes, choice not saved | Accepted |
+| [0010](adr-0010-mit-license.md) | MIT license | Accepted |

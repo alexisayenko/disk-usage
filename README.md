@@ -17,6 +17,10 @@ latest macOS build (Apple silicon, tar.gz) is in
 Provided "as is", without warranty of any kind. The author accepts no liability for any damage or
 data loss. This software was written by AI and may contain errors.
 
+## License
+
+[MIT](LICENSE). Copyright (c) 2026 Alex Isayenko.
+
 ## Build
 
 On Windows, requires Rust (MSVC toolchain) and the Visual Studio C++ build

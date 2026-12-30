@@ -41,7 +41,10 @@ why the current shape is what it is. Don't delete; the trail is
 the audit.
 
 - 2026-12-23 — the source is in a public GitHub repository, all rights
-  reserved ([`LICENSE`](../../LICENSE)); v0.1.0 is on GitHub Releases.
+  reserved; v0.1.0 is on GitHub Releases. The license was replaced on
+  2026-12-30.
+- 2026-12-30 — MIT license ([`LICENSE`](../../LICENSE),
+  [ADR-0010](../tech/decisions/adr-0010-mit-license.md)).
 
 ## File layout
 

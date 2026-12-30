@@ -6,10 +6,7 @@ const URL: &str = "https://github.com/alexisayenko/disk-usage";
 
 const FACTS: [(&str, &str); 5] = [
     ("Author", "Alex Isayenko"),
-    (
-        "License",
-        "Proprietary. Copyright (c) 2026 Alex Isayenko. All rights reserved.",
-    ),
+    ("License", "MIT. Copyright (c) 2026 Alex Isayenko."),
     ("Made with", "Rust and egui"),
     ("Credit", "Built with Claude (Anthropic)"),
     ("Themes", "One Dark (dark), Nord Snow Storm (light)"),
@@ -74,7 +71,8 @@ mod tests {
         let fact = |name| FACTS.iter().find(|fact| fact.0 == name).unwrap().1;
         assert_eq!(fact("Author"), "Alex Isayenko");
         assert!(include_str!("../../LICENSE").contains(fact("Author")));
-        assert!(fact("License").contains("All rights reserved"));
+        assert!(fact("License").starts_with("MIT."));
+        assert!(include_str!("../../LICENSE").starts_with("MIT License"));
         assert!(fact("Credit").contains("Claude"));
         assert!(fact("Themes").contains("One Dark"));
         assert!(fact("Themes").contains("Nord Snow Storm"));
