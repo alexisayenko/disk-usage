@@ -41,3 +41,25 @@ fn the_opened_addresses_are_fixed() {
     let source = include_str!("../explorer.rs");
     assert_eq!(source.matches("://").count(), addresses.len());
 }
+
+#[test]
+fn a_path_that_is_not_full_is_refused() {
+    let error = reveal(Path::new("relative")).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+}
+
+/// Nothing is started here: the program does not exist.
+#[test]
+fn a_failed_start_is_an_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let error = launch(&dir.path().join("none.exe"), &[OsStr::new("-R")]).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::NotFound);
+}
+
+#[cfg(windows)]
+#[test]
+fn explorer_is_the_one_in_the_windows_folder() {
+    let program = explorer().unwrap();
+    assert!(program.is_absolute());
+    assert_eq!(program.file_name().unwrap(), "explorer.exe");
+}

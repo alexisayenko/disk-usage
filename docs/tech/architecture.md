@@ -23,6 +23,7 @@ no call for it.
 | `app/src/explorer.rs` | reveal in Explorer or Finder, open the three fixed web links |
 | `app/src/sidebar.rs` | the usual suspects panel, its sizes and the jump to the tree |
 | `app/src/suspects.rs` | the usual suspects list, the one written file |
+| `app/src/tests.rs` | drives the whole window with made-up clicks and keys, without opening one |
 | `scanner/tests/readonly_guard.rs` | guards the read-only rule |
 
 ## Scan data flow

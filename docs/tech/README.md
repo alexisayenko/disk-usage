@@ -50,9 +50,9 @@ release carries a Windows x64 build only; the latest macOS arm64 build is in
 
 As of 2026-12-23; none is recorded as accepted.
 
-- On Windows, 45 tests pass, clippy is clean and the app opens its window; a
-  scan, usual suspects, row selection and the downloaded zip have not been
-  checked.
+- On Windows, 102 tests pass (2026-12-30) and clippy is clean. They cover a scan,
+  the usual suspects and row selection with simulated input; the downloaded zip
+  has not been checked.
 - On macOS, `cargo test` passes (31 tests); the UI and "Reveal in Finder" have
   not been checked by hand.
 - `cargo clippy --all-targets` on macOS gives 2 warnings: `clippy.toml` lists

@@ -100,3 +100,6 @@ impl Browser {
         outcome
     }
 }
+
+#[cfg(test)]
+mod tests;
