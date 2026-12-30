@@ -146,7 +146,10 @@ fn contains(node: &Node, rest: &Path) -> bool {
 fn scan_entry(path: &Path, progress: &Progress) -> Node {
     let name = path.as_os_str().to_owned();
     read_entry(path, name.clone(), progress).unwrap_or_else(|e| {
-        progress.record_error(&e);
+        // A missing path is told by its `problem` alone.
+        if e.kind() != io::ErrorKind::NotFound {
+            progress.record_error(&e);
+        }
         Node {
             is_dir: path.is_dir(),
             denied: e.kind() == io::ErrorKind::PermissionDenied,

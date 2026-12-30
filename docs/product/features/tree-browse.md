@@ -26,3 +26,4 @@ Concept: [size tree](../concepts/size-tree.md). Screen:
 
 - [task-0001](../../tasks/task-0001.md) — path separator on macOS.
 - [task-0015](../../tasks/task-0015.md) — columns, icons, percent.
+- [task-0021](../../tasks/task-0021.md) — column widths.

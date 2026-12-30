@@ -1,5 +1,7 @@
 # Main window
 
+![Main window, light theme, with demo folders](../../images/main-light.png)
+
 The only application window (title "Disk Usage", 1000 × 700 at start): choose
 a target, scan it and browse the result.
 
@@ -12,15 +14,17 @@ a target, scan it and browse the result.
 - **Under the toolbar:** a spinner with progress while scanning. After a scan,
   the disk's used, total and free space in whole GB with percentages (the free
   part in green), the used space that couldn't be scanned on a whole drive, and a usage
-  bar. After a scan of the usual suspects, a count of the listed paths instead.
+  bar. After a scan of the usual suspects, a count of the listed paths instead,
+  and the empty path field says that the usual suspects are shown.
 - **Usual suspects panel (left):** the heading with "?", and at its right edge a
   copy icon ("Copy list", a check mark for 2 seconds after) and "+" ("Add a
-  folder"); a full-width "Scan all"; an error with "Details" if the list cannot
+  folder"); a full-width, outlined "Scan all"; an error with "Details" if the list cannot
   be read or saved; and the saved paths, largest first, as name and size over
   parent path. An empty list says "Press + to add a folder." A hint shows at the
   bottom of the panel for 5 seconds. The panel is 220 to 360 wide.
 - **Size tree:** fixed column titles "Name", "Size", "% of parent", "Files";
-  size and files are right-aligned, and the columns follow the window width.
+  size and files are right-aligned. The last three are as wide as their content
+  (the bar 72 to 120), and the name takes the rest of the window width.
   Rows are striped and highlight under the pointer. A click selects a row,
   Shift-click and Cmd or Ctrl-click select several; the arrow keys move the
   selection and open or close folders.

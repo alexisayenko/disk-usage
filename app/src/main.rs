@@ -32,10 +32,14 @@ use capture::Stopped;
 use details::Problem;
 use sidebar::Found;
 use suspects::Store;
-use table::{Columns, ROW_HEIGHT};
+use table::{Columns, Widths, ROW_HEIGHT};
 
 /// The name of the root row of a scan of the usual suspects.
 const SUSPECTS: &str = "Usual suspects";
+
+/// What an empty path field says, with the usual suspects in the tree and otherwise.
+const SUSPECTS_SHOWN: &str = "Showing usual suspects. Type a path to scan it instead.";
+const TYPE_PATH: &str = "Type a path to scan.";
 
 /// The id of the toolbar's menu.
 const MENU: &str = "toolbar menu";
@@ -194,7 +198,10 @@ enum Picking {
 
 struct App {
     drives: Vec<PathBuf>,
+    /// The path in the path field. Empty after a scan of the usual suspects.
     target: PathBuf,
+    /// The target that such a scan took out of the field.
+    last_target: PathBuf,
     browser: Option<(Browser, Picking)>,
     scan: Option<Scan>,
     tree: Option<Node>,
@@ -231,6 +238,7 @@ impl App {
         let drives = drives();
         let mut app = Self {
             target: drives.first().cloned().unwrap_or_default(),
+            last_target: drives.first().cloned().unwrap_or_default(),
             drives,
             browser: None,
             scan: None,
@@ -272,6 +280,35 @@ impl App {
         self.start(ctx, names.join(", "), Some(paths.len()), move |progress| {
             scanner::scan_list(SUSPECTS, &paths, progress)
         });
+        // The field must not name a path that is not the one in the tree.
+        let target = std::mem::take(&mut self.target);
+        if target.is_absolute() {
+            self.last_target = target;
+        }
+    }
+
+    /// Puts the target back after a scan of the usual suspects that gave no tree.
+    fn restore_target(&mut self) {
+        if self.target.as_os_str().is_empty() {
+            self.target.clone_from(&self.last_target);
+        }
+    }
+
+    /// Where the folder picker opens.
+    fn browse_from(&self) -> PathBuf {
+        if self.target.as_os_str().is_empty() {
+            self.last_target.clone()
+        } else {
+            self.target.clone()
+        }
+    }
+
+    /// Whether the tree, or the scan that will replace it, is of the usual suspects.
+    fn shows_suspects(&self) -> bool {
+        match &self.scan {
+            Some(scan) => scan.listed.is_some(),
+            None => self.tree.as_ref().is_some_and(|t| t.name == SUSPECTS),
+        }
     }
 
     fn start(
@@ -352,6 +389,7 @@ impl App {
                 if self.failure.is_none() {
                     self.status = ScanError::Cancelled.to_string();
                 }
+                self.restore_target();
             }
         }
         self.scan = None;
@@ -458,6 +496,7 @@ impl App {
             if let Some(scan) = self.scan.take() {
                 scan.progress.cancel();
                 self.status = ScanError::Cancelled.to_string();
+                self.restore_target();
             }
         }
         let colors = palette::of(ui.visuals());
@@ -479,10 +518,17 @@ impl App {
     /// The folder button and the path field, added from the right.
     fn target_field(&mut self, ui: &mut egui::Ui) {
         if ui.button("Choose folder…").clicked() {
-            self.browser = Some((Browser::new(self.target.clone()), Picking::Target));
+            self.browser = Some((Browser::new(self.browse_from()), Picking::Target));
         }
         let mut text = self.target.to_string_lossy().into_owned();
+        let hint = if self.shows_suspects() {
+            SUSPECTS_SHOWN
+        } else {
+            TYPE_PATH
+        };
+        let muted = palette::of(ui.visuals()).muted;
         let field = egui::TextEdit::singleline(&mut text)
+            .hint_text(egui::RichText::new(hint).color(muted))
             .desired_width(ui.available_width())
             .margin(vec2(8.0, 5.0));
         if ui.add(field).changed() {
@@ -593,7 +639,8 @@ impl App {
         let mut actions = RowActions::default();
 
         ui.spacing_mut().item_spacing.y = 0.0;
-        table::header(ui);
+        let widths = Widths::measure(ui, &format_count(tree.files));
+        table::header(ui, &widths);
         let reveal_selected = std::mem::take(&mut self.reveal_selected);
         let mut area = egui::ScrollArea::vertical()
             .auto_shrink(false)
@@ -604,7 +651,7 @@ impl App {
 
         let output = area.show_rows(ui, ROW_HEIGHT, self.rows.len(), |ui, range| {
             for (position, row) in range.clone().zip(&self.rows[range]) {
-                self.show_row(ui, tree, position, row, &mut actions);
+                self.show_row(ui, tree, &widths, (position, row), &mut actions);
             }
         });
         self.scroll = (output.state.offset.y, output.inner_rect.height());
@@ -630,8 +677,8 @@ impl App {
         &self,
         ui: &mut egui::Ui,
         tree: &Node,
-        position: usize,
-        row: &Row,
+        widths: &Widths,
+        (position, row): (usize, &Row),
         actions: &mut RowActions,
     ) {
         let (node, path) = resolve(tree, &row.index);
@@ -644,7 +691,8 @@ impl App {
         self.row_background(ui, rect, position, row);
 
         let colors = palette::of(ui.visuals());
-        let columns = Columns::new(rect);
+        let columns = Columns::new(rect, widths);
+        let missing = node.problem == Some(io::ErrorKind::NotFound);
         let muted = node.denied || node.problem.is_some();
         let color = if muted { colors.muted } else { colors.strong };
 
@@ -655,23 +703,17 @@ impl App {
             self.folder_toggle(ui, at, row, actions);
         }
         if indent + 36.0 < columns.name.right() {
-            table::icon(ui, slot(indent + 18.0), node.is_dir, muted);
+            // What a missing path was is not known; most listed paths are folders.
+            table::icon(ui, slot(indent + 18.0), node.is_dir || missing, muted);
         }
 
         let area = Rect::from_min_max(pos2(indent + 40.0, rect.top()), columns.name.right_bottom());
         if area.is_positive() {
-            let builder = egui::UiBuilder::new()
-                .id_salt(&row.index)
-                .max_rect(area)
-                .layout(egui::Layout::left_to_right(egui::Align::Center));
-            let mut cell = ui.new_child(builder);
-            let mut name = node.name.to_string_lossy().into_owned();
-            name.push_str(note(node));
-            let label = egui::Label::new(egui::RichText::new(name).color(color))
-                .truncate()
-                .selectable(false)
-                .sense(egui::Sense::click());
-            let label = cell.add(label);
+            let label = if row.index.len() == 1 && tree.name == SUSPECTS {
+                listed_name(ui, area, &path, row, note(node), color)
+            } else {
+                item_name(ui, area, node, row, color)
+            };
             if label.clicked() || label.secondary_clicked() {
                 actions.clicked = Some((row.index.clone(), label.secondary_clicked()));
             }
@@ -682,9 +724,13 @@ impl App {
         }
 
         let right = Align2::RIGHT_CENTER;
+        if missing {
+            table::text(ui, columns.size, right, table::NOT_FOUND, color, false);
+            return;
+        }
         let value = format_size(node.size);
         table::text(ui, columns.size, right, &value, color, false);
-        table::share(ui, columns.share, row.fraction, color);
+        table::share(ui, columns.share, widths, row.fraction, color);
         if let Some(value) = files_cell(node) {
             table::text(ui, columns.files, right, &value, color, false);
         }
@@ -759,6 +805,46 @@ impl App {
             self.add_suspects(ui.ctx(), &paths);
         }
     }
+}
+
+/// The name of a row, cut at the end if it is too long.
+fn item_name(
+    ui: &mut egui::Ui,
+    area: Rect,
+    node: &Node,
+    row: &Row,
+    color: egui::Color32,
+) -> egui::Response {
+    let builder = egui::UiBuilder::new()
+        .id_salt(&row.index)
+        .max_rect(area)
+        .layout(egui::Layout::left_to_right(egui::Align::Center));
+    let mut name = node.name.to_string_lossy().into_owned();
+    name.push_str(note(node));
+    let label = egui::Label::new(egui::RichText::new(name).color(color))
+        .truncate()
+        .selectable(false)
+        .sense(egui::Sense::click());
+    ui.new_child(builder).add(label)
+}
+
+/// The name of a listed path, then its folder, as many of them have the same start.
+fn listed_name(
+    ui: &mut egui::Ui,
+    area: Rect,
+    path: &Path,
+    row: &Row,
+    note: &str,
+    color: egui::Color32,
+) -> egui::Response {
+    let (mut name, parent) = sidebar::split_entry(path);
+    name.push_str(note);
+    let at = table::name_and_parent(ui, area, &name, &parent, color);
+    let id = ui.id().with(("listed", &row.index));
+    let response = ui.interact(at, id, egui::Sense::click());
+    let full = path.display().to_string();
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, &full));
+    response.on_hover_text(full)
 }
 
 /// The context menu of a name in the tree.
@@ -917,10 +1003,10 @@ fn navigate(
     Some(index)
 }
 
-/// What follows the name of an item that could not be read.
+/// What follows the name of an item that could not be read. A missing one says so in its size.
 fn note(node: &Node) -> &'static str {
     match node.problem {
-        Some(io::ErrorKind::NotFound) => " (not found)",
+        Some(io::ErrorKind::NotFound) => "",
         _ if node.denied => " (access denied)",
         Some(_) => " (cannot be read)",
         None => "",
@@ -1236,6 +1322,94 @@ mod tests {
             problem: None,
             children,
         }
+    }
+
+    /// The app with a list in a temporary config folder, and a way to draw it.
+    fn app(tmp: &Path) -> (App, egui::Context) {
+        let ctx = egui::Context::default();
+        style::apply(&ctx);
+        palette::apply(&ctx);
+        (App::new(Some(Store::in_config(tmp))), ctx)
+    }
+
+    /// The texts of one frame of `draw`.
+    fn texts(ctx: &egui::Context, draw: impl FnMut(&mut egui::Ui)) -> Vec<String> {
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(620.0, 420.0))),
+            ..Default::default()
+        };
+        let mut draw = draw;
+        let output = ctx.run(input, |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| draw(ui));
+        });
+        let shapes = output.shapes.iter().map(|clipped| &clipped.shape);
+        shapes
+            .filter_map(|shape| match shape {
+                egui::Shape::Text(text) => Some(text.galley.text().to_owned()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn listed_paths_show_the_name_first_and_missing_ones_no_share() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut app, ctx) = app(tmp.path());
+        let holder = std::env::temp_dir().join("a-long-folder-name".repeat(6));
+        let full = |name: &str| holder.join(name).to_string_lossy().into_owned();
+        let mut gone = node(&full("gone"), vec![]);
+        (gone.size, gone.files, gone.problem) = (0, 0, Some(io::ErrorKind::NotFound));
+        app.tree = Some(node(SUSPECTS, vec![node(&full("projects"), vec![]), gone]));
+        app.expanded = HashSet::from([Vec::new()]);
+        app.rebuild_rows();
+
+        let shown = texts(&ctx, |ui| app.tree_view(ui));
+        let count = |text: &str| shown.iter().filter(|shown| *shown == text).count();
+        assert_eq!(count("projects"), 1);
+        assert_eq!(count("gone"), 1);
+        assert_eq!(count(table::NOT_FOUND), 1);
+        // The root and "projects".
+        assert_eq!(count("100.0%"), 2);
+        assert_eq!(count("0.0%") + count("0 B"), 0);
+        let parents = shown.iter().filter(|text| text.contains('…')).count();
+        assert_eq!(parents, 2);
+    }
+
+    #[test]
+    fn a_scan_of_the_usual_suspects_empties_the_path_field() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut app, ctx) = app(tmp.path());
+        let target = tmp.path().to_path_buf();
+        let finish = |app: &mut App| {
+            while app.scan.is_some() {
+                app.poll_scan();
+            }
+        };
+        app.target.clone_from(&target);
+        app.suspects = vec![tmp.path().join("gone")];
+        for _ in 0..2 {
+            app.start_suspects_scan(&ctx);
+            finish(&mut app);
+        }
+        assert!(app.target.as_os_str().is_empty());
+        assert_eq!(app.browse_from(), target);
+        let field = |app: &mut App| texts(&ctx, |ui| app.target_field(ui));
+        assert!(field(&mut app).contains(&SUSPECTS_SHOWN.to_owned()));
+        assert!(app.status.ends_with(" s"), "{}", app.status);
+
+        // A typed path is scanned as ever.
+        app.target.clone_from(&target);
+        app.start_scan(&ctx);
+        finish(&mut app);
+        assert_eq!(app.target, target);
+        assert!(!app.shows_suspects());
+
+        // Without a tree the target comes back.
+        app.start_suspects_scan(&ctx);
+        app.scan.as_ref().unwrap().progress.cancel();
+        app.target = PathBuf::new();
+        app.restore_target();
+        assert_eq!(app.target, target);
     }
 
     #[test]

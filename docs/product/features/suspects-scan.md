@@ -9,7 +9,8 @@ The user can keep a list of places to check and scan only those.
   added.
 - A path that is already listed is not added again; the panel says "Already in
   the list." On Windows, upper and lower case do not matter.
-- The panel lists each path as its name and size, with the holding folder below;
+- The panel lists each path as its name and size, with the holding folder below.
+  A long folder path is cut in the middle, so that its last parts stay visible;
   the tooltip gives the full path.
 - The size is what the latest scan that reached the path found: a scan of the
   usual suspects, or of a drive or folder that holds it. It is kept in memory
@@ -30,11 +31,17 @@ The user can keep a list of places to check and scan only those.
 - "Scan all" scans only the listed folders and files. It is disabled when
   the list is empty or a scan is running; progress and "Cancel" work as for any
   [scan](target-scan.md).
-- The tree has a root row "Usual suspects" and one row per path, labelled with
-  its full path. Sizes, percentages, selection, keys and reveal work as usual.
+- The tree has a root row "Usual suspects" and one row per path: its name, then
+  its holding folder, muted and cut in the middle if long. The tooltip gives the
+  full path. Sizes, percentages, selection, keys and reveal work as usual.
+- The path field is emptied and reads "Showing usual suspects. Type a path to
+  scan it instead." until a path is typed or picked. If the scan is cancelled or
+  fails, the earlier path comes back.
 - A path inside another listed path is shown only within it and counted once.
-- A path that is gone shows "(not found)"; one that cannot be read shows
-  "(access denied)" or "(cannot be read)". The rest are still scanned.
+- A path that is gone is muted, with "not found" as its size and no bar, percent
+  or file count. It is not counted as an error in the status bar. One that
+  cannot be read shows "(access denied)" or "(cannot be read)". The rest are
+  still scanned.
 - A listed link to a folder is opened, as a scan target is; links inside are
   not followed.
 - The line under the toolbar gives how many paths are listed, inside another and not
@@ -53,3 +60,4 @@ Concepts: [scan target](../concepts/scan-target.md),
 - [task-0011](../../tasks/task-0011.md) — first version.
 - [task-0015](../../tasks/task-0015.md) — panel layout and "Copy list".
 - [task-0020](../../tasks/task-0020.md) — sizes, jump to the tree, "+" and "×".
+- [task-0021](../../tasks/task-0021.md) — names first, missing paths, path field.

@@ -4,6 +4,13 @@
 
 A small TreeSize-like viewer for Windows 11 and macOS, written in Rust with egui.
 
+<p>
+  <img src="docs/images/main-light.png" width="49%" alt="The main window in the light theme: a folder tree with sizes, share bars and file counts, and the usual suspects list on the left">
+  <img src="docs/images/main-dark.png" width="49%" alt="The same window in the dark theme">
+</p>
+
+Light and dark themes; the folders in the pictures are made up.
+
 - `scanner`: parallel directory scanner library.
 - `app`: desktop UI (package `disk-usage`).
 

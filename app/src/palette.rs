@@ -15,6 +15,9 @@ pub struct Palette {
     pub menu_hover: Color32,
     pub selected: Color32,
     pub button: Color32,
+    /// "Scan all", which has an outline in the accent colour, and under the pointer.
+    pub secondary: Color32,
+    pub secondary_hover: Color32,
     pub track: Color32,
     pub border: Color32,
     pub text: Color32,
@@ -40,6 +43,8 @@ pub const DARK: Palette = Palette {
     menu_hover: hex(0x353b45),
     selected: hex(0x3e4451),
     button: hex(0x353b45),
+    secondary: hex(0x2d3e4e),
+    secondary_hover: hex(0x36526b),
     track: hex(0x1d2025),
     border: hex(0x3b4048),
     text: hex(0xabb2bf),
@@ -61,6 +66,8 @@ pub const LIGHT: Palette = Palette {
     menu_hover: hex(0xd3dce9),
     selected: hex(0xc6d4e6),
     button: hex(0xd8dee9),
+    secondary: hex(0xf0f4fa),
+    secondary_hover: hex(0xd3dfee),
     track: hex(0xd3dae6),
     border: hex(0xc9d1de),
     text: hex(0x3b4252),
@@ -143,6 +150,10 @@ mod tests {
                 }
             }
             assert!(contrast(p.strong, p.menu_hover) >= 4.5);
+            for fill in [p.secondary, p.secondary_hover] {
+                assert!(contrast(p.strong, fill) >= 4.5);
+            }
+            assert!(contrast(p.accent, p.chrome) >= 3.0);
             assert!(contrast(p.stripe, p.background) < 1.1);
             assert!(contrast(p.on_primary, p.primary) >= 4.5);
         }

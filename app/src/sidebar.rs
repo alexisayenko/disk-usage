@@ -117,7 +117,7 @@ impl App {
     pub fn suspects_panel(&mut self, ui: &mut egui::Ui) {
         self.heading(ui);
         let ready = self.scan.is_none() && !self.suspects.is_empty();
-        let scan = |ui: &mut egui::Ui| ui.add_enabled(ready, egui::Button::new("Scan all"));
+        let scan = |ui: &mut egui::Ui| ui.add_enabled_ui(ready, scan_all_button).inner;
         if ui.vertical_centered_justified(scan).inner.clicked() {
             self.browser = None;
             self.hint = None;
@@ -144,7 +144,7 @@ impl App {
             ui.with_layout(layout, |ui| {
                 if add_button(ui).clicked() {
                     self.hint = None;
-                    self.browser = Some((Browser::new(self.target.clone()), Picking::Suspect));
+                    self.browser = Some((Browser::new(self.browse_from()), Picking::Suspect));
                 }
                 let now = ui.input(|i| i.time);
                 let left = self.copied.map_or(0.0, |until| until - now);
@@ -290,7 +290,7 @@ fn in_order(paths: &[PathBuf], found: impl Fn(&Path) -> Option<Found>) -> Vec<&P
 fn size_text(found: Option<Found>) -> String {
     match found {
         Some(Found::Size(size)) => format_size(size),
-        Some(Found::Missing) => "not found".into(),
+        Some(Found::Missing) => table::NOT_FOUND.into(),
         None | Some(Found::Unreadable) => "–".into(),
     }
 }
@@ -302,7 +302,7 @@ fn list_text(paths: &[PathBuf]) -> String {
 }
 
 /// The name of a listed path and the folder that holds it; a drive root is all name.
-fn split_entry(path: &Path) -> (String, String) {
+pub fn split_entry(path: &Path) -> (String, String) {
     match (path.file_name(), path.parent()) {
         (Some(name), Some(parent)) => (
             name.to_string_lossy().into_owned(),
@@ -380,7 +380,7 @@ fn entry(ui: &mut egui::Ui, path: &Path, found: Option<Found>) -> (egui::Respons
     let name = table::elided(ui, &name, width, tint, false);
     ui.painter().galley(pos2(inner.left(), top), name, tint);
     let room = if hovered || focused { CROSS + 4.0 } else { 0.0 };
-    let parent = table::elided(ui, &parent, inner.width() - room, colors.muted, true);
+    let parent = table::elided_path(ui, &parent, inner.width() - room, colors.muted);
     let at = pos2(inner.left(), rect.min.y + 22.0);
     ui.painter().galley(at, parent, colors.muted);
 
@@ -388,6 +388,25 @@ fn entry(ui: &mut egui::Ui, path: &Path, found: Option<Found>) -> (egui::Respons
         row.on_hover_text(path.display().to_string()),
         cross.on_hover_text(info),
     )
+}
+
+/// The second most important button: outlined and tinted, where "Scan" is filled. While disabled
+/// it looks as any other button does.
+fn scan_all_button(ui: &mut egui::Ui) -> egui::Response {
+    if !ui.is_enabled() {
+        return ui.button("Scan all");
+    }
+    let colors = palette::of(ui.visuals());
+    let widgets = &mut ui.visuals_mut().widgets;
+    for (widget, fill, outline) in [
+        (&mut widgets.inactive, colors.secondary, 1.0_f32),
+        (&mut widgets.hovered, colors.secondary_hover, 1.0),
+        (&mut widgets.active, colors.secondary_hover, 2.0),
+    ] {
+        widget.weak_bg_fill = fill;
+        widget.bg_stroke = Stroke::new(outline, colors.accent);
+    }
+    ui.button("Scan all")
 }
 
 /// A button like the copy button, with a plus sign.

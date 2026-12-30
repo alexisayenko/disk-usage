@@ -161,7 +161,8 @@ fn missing_listed_path_is_shown() {
 
     assert_eq!((root.size, root.files), (4096, 1));
     assert_eq!(root.children[1].problem, Some(io::ErrorKind::NotFound));
-    assert_eq!(progress.errors.load(Relaxed), 1);
+    // Told by its node, so it is not an error as well.
+    assert_eq!(progress.errors.load(Relaxed), 0);
 }
 
 #[test]

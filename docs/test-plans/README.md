@@ -66,7 +66,7 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 | SM-04 | Click `big`, Ctrl-click `small`. | Both rows highlighted; status bar shows "2 selected:" with total size and shares. | [ ] |
 | SM-05 | Right-click the name `small`, choose "Copy full path", paste in a text editor. | The full path of `small`, no quotes, no trailing separator. | [ ] |
 | SM-06 | Right-click `big`, "Open in Explorer". | Explorer opens with `big` selected, not entered. | [ ] |
-| SM-07 | Right-click `big`, "Add to usual suspects", then click "Scan all". | `big` is in the panel with its size, 15.0 MB; tree root "Usual suspects" holds a row with its full path. | [ ] |
+| SM-07 | Right-click `big`, "Add to usual suspects", then click "Scan all". | `big` is in the panel with its size, 15.0 MB; tree root "Usual suspects" holds a row `big`, followed by its muted folder path; its tooltip gives the full path. The path field is empty and says "Showing usual suspects. Type a path to scan it instead." | [ ] |
 | SM-08 | In the menu (three lines, top right) choose "Light", then "Dark", then "About"; press Esc. | The theme changes at once and the menu closes each time; About opens and closes. | [ ] |
 
 ## Choose a drive or folder
@@ -136,10 +136,10 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 | US-04 | Hover over the copy icon, click it, paste. | Tooltip "Copy list"; a check mark for 2 seconds. Full paths, one per line, no quotes. | [ ] |
 | US-05 | Add `big\a.bin`, click "Scan all". | No disk line or bar; the line reads "Usual suspects: 3 listed · 1 inside another, counted once". | [ ] |
 | US-06 | In that tree, check the root row and the others. | The root "Usual suspects" has no context menu; other rows expand, select and reveal as usual, with no "% of disk". | [ ] |
-| US-07 | Add a new temporary folder, delete it in Explorer, click "Scan all". | Its row in the tree says "(not found)"; in the panel it is last, with "not found"; the line ends "1 not found"; the rest are scanned. | [ ] |
+| US-07 | Add a new temporary folder, delete it in Explorer, click "Scan all". | Its row in the tree is muted, with "not found" in "Size", a grey folder icon and no bar, percent or file count; in the panel it is last, with "not found"; the line ends "1 not found"; the status bar has no "other error"; the rest are scanned. | [ ] |
 | US-08 | Add `denied` from a scan of `T`, click "Scan all". | Its row says "(access denied)", muted; the panel shows "–". | [ ] |
 | US-09 | Right-click a panel entry, "Remove". | It leaves the list and stays removed after a restart; the item on disk is untouched. | [ ] |
-| US-10 | Drag the panel's edge. | It resizes within limits; at the smallest width the heading and its buttons still fit; long names and paths end in an ellipsis and never touch the size. | [ ] |
+| US-10 | Drag the panel's edge. | It resizes within limits; at the smallest width the heading and its buttons still fit; long names end in an ellipsis and never touch the size; long paths are cut in the middle, with their last folder visible. | [ ] |
 | US-11 | Close the app, add the line `abc` to `suspects.txt`, start the app. | "Couldn't read the usual suspects list." in the panel; "Details" gives the file and the cause; the file is not overwritten. Remove the line afterwards. | [ ] |
 | US-12 | With `big` and `small` listed, restart, then scan `T`. | "–" before the scan, then sizes with `big` first. `suspects.txt` keeps its order. | [ ] |
 | US-13 | List `big\a.bin`, scan `T`, click it in the panel. | `big` opens; `a.bin` is selected and in view. | [ ] |
@@ -147,6 +147,8 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 | US-15 | Click "+", open a folder, "Choose this folder". | The folder is listed; the target in the path field is unchanged. | [ ] |
 | US-16 | Hover over an entry, then over its "×", click it. | "×" shows on hover with tooltip "Remove from list"; the entry goes, the item on disk stays. | [ ] |
 | US-17 | Press Tab until an entry has a ring, press Enter; Tab once more, press Enter. | The first selects it in the tree, the second removes it from the list. | [ ] |
+| US-18 | After "Scan all", type the path of `T` and click "Scan"; click "Scan all" again, then "Choose folder…". | `T` is scanned and stays in the path field; then the field is empty again and the picker opens at `T`. | [ ] |
+| US-19 | Look at "Scan all" in both themes: idle, under the pointer, and while a drive is scanned. | Outlined in the accent colour, weaker than "Scan"; stronger tint under the pointer; plain and faded while scanning. | [ ] |
 
 ## Usage bar and unseen space
 
@@ -173,7 +175,7 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 | TA-09 | Hover over "?" beside "Usual suspects", then click it, then click elsewhere. | The explanation shows on hover, stays after the click and closes on the outside click. | [ ] |
 | TA-06 | Close About with "Close", with Esc and by clicking outside. | All three close it. Arrow keys do not move the tree while it is open. | [ ] |
 | WI-01 | Shrink the window as far as it goes. | It stops at 880 x 420; toolbar, columns and status bar do not overlap. | [ ] |
-| WI-02 | Maximise. | The path field, names and share bars widen. | [ ] |
+| WI-02 | Maximise. | The path field and the "Name" column widen; the other columns stay together at the right, with no large gap before "Files". | [ ] |
 | WI-03 | Resize and move the window, restart. | It opens at the default 1000 x 700. | [ ] |
 | WI-04 | On Windows, look at the title bar, the taskbar, About and the `.exe` in Explorer. | All show the folder icon, with a white and green capsule on it. | [ ] |
 

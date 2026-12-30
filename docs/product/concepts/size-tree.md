@@ -13,7 +13,8 @@ The result of one scan: folders and files with their sizes, held in memory.
 | Access denied | the folder could not be read |
 
 After a scan of the [usual suspects](../features/suspects-scan.md) the root is
-"Usual suspects" and each of its items carries its full path.
+"Usual suspects" and each of its items carries its full path, shown as name,
+then holding folder.
 
 ## Invariants
 

@@ -36,11 +36,24 @@ rationale per rule so future-us can revisit.
 - Text is at least 4.5:1 against its background, and row stripes are barely
   visible; a test in `palette.rs` checks both.
 - Green marks free space only.
+- One filled primary button per window ("Scan"). A second important one ("Scan
+  all") has a light tint and an outline in the accent colour. Disabled, it looks
+  as any other disabled button.
+- Missing and unreadable items are muted, their folder icon too.
 
 ### Typography
 
 - Type scale: heading 16, body and buttons 14, secondary text 12.
 - Typeface: egui default fonts.
+
+### Long names and paths
+
+- A name is cut at its end, a path in its middle: `C:\…\web-shop\src`. The
+  drive and the last folders stay; the tooltip gives the full path.
+- Where paths are listed, the name comes first and the holding folder follows,
+  small and muted.
+- Table columns are as wide as their content; the name column gets the spare
+  width.
 
 ### Motion
 
