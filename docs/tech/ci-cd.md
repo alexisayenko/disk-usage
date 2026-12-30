@@ -11,13 +11,14 @@ swap its commands for the project's own and keep the shape.
 | --- | --- | --- |
 | `.github/workflows/ci.yml` | push and pull request to `main` | on Windows and macOS: fmt check, clippy with `-D warnings`, tests, release build; on Windows: lcov coverage and the SonarQube Cloud scan |
 | `.github/workflows/release.yml` | push of a `v*` tag | builds Windows x64 and macOS arm64 archives with `LICENSE` and `THIRD-PARTY-LICENSES.txt` (cargo-about: `about.toml`, `about.hbs`) and attaches them to the GitHub release |
+| `.github/dependabot.yml` | weekly | opens update pull requests for Cargo crates and GitHub Actions, grouped; a person merges them |
 
 The repository is public, so standard runners are free and CI runs
 automatically, unlike the manual-only rule of the playbook below. The scan is
 skipped when `SONAR_TOKEN` is absent (forks, Dependabot, or before setup). It
 is configured in `sonar-project.properties`. A release tag must match the
 version in `app/Cargo.toml`. The Rust version is pinned by `RUSTUP_TOOLCHAIN`
-in both workflows. Neither workflow has run yet.
+in both workflows. The first CI run (2026-12-30) passed on Windows; its macOS job got no runner. The release workflow has not run yet.
 
 The text below is the generic playbook.
 
