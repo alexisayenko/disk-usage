@@ -3,6 +3,9 @@
 Status: Accepted · 2026-12-23 · Task: none; macOS part
 [task-0001](../../tasks/task-0001.md)
 
+[ADR-0011](adr-0011-open-repository-link.md) adds one launch: the repository
+address from the About window.
+
 ## Context
 
 The user needs to get from the size tree to the item itself, while the app

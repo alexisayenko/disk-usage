@@ -20,3 +20,4 @@ down, they say "not recorded".
 | [0008](adr-0008-usual-suspects-list.md) | One written file, the usual suspects list | Accepted |
 | [0009](adr-0009-two-code-defined-themes.md) | Two code-defined themes, choice not saved | Accepted |
 | [0010](adr-0010-mit-license.md) | MIT license | Accepted |
+| [0011](adr-0011-open-repository-link.md) | The About window opens the repository address | Accepted |

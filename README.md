@@ -52,7 +52,9 @@ The list holds the paths the user added with "Add to usual suspects", one per li
 It and its `disk-usage` folder are written only when the user adds or removes an entry
 ([ADR-0008](docs/tech/decisions/adr-0008-usual-suspects-list.md)). "Open in Explorer" only selects the
 item (`explorer.exe /select`); it never opens or runs it. On macOS, "Reveal in Finder" likewise only
-reveals it (`/usr/bin/open -R`). Folders are chosen with an in-app picker, because the native Windows
+reveals it (`/usr/bin/open -R`). The only other thing started is the
+default browser, when you click the repository link in About: it opens that one fixed address
+([ADR-0011](docs/tech/decisions/adr-0011-open-repository-link.md)). Folders are chosen with an in-app picker, because the native Windows
 dialog can modify files.
 
 Enforced by `clippy.toml`, `deny` and `forbid(unsafe_code)` attributes, and the tests in

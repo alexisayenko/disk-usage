@@ -4,15 +4,18 @@ A modal window over the main window.
 
 ## Layout
 
-- Icon, name, version (from the package) and a one-line description.
-- The read-only guarantee and its one exception.
-- Author, license, "Rust and egui", the Claude credit and the theme names.
-- The "as is" and AI-written disclaimer.
-- The repository address, "Copy" and "Close".
+- Centred icon, name, version (from the package) and a one-line description.
+- The read-only guarantee and its one exception, in a tinted card.
+- Author, license, "Rust and egui", the Claude credit and the theme names, in
+  two columns.
+- The repository link with a copy icon button.
+- The "as is" and AI-written disclaimer, and "Close".
+
+It fits the window at its start size and scrolls in a lower one.
 
 ## Navigation
 
-- In: "About" in the [main window](main-window.md).
+- In: "About" in the menu of the [main window](main-window.md).
 - Out: "Close", Esc or a click outside.
 
 ## Features

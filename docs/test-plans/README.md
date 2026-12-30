@@ -1,0 +1,204 @@
+# Test plan: UI/UX
+
+Manual checks of the app's workflows. Automated test layers are in
+[`../tech/ci-cd.md`](../tech/ci-cd.md). Behaviour under test:
+[features](../product/features/README.md) and
+[screens](../ui-ux/screens/README.md).
+
+Run the smoke subset first, then the rest. Tick the Pass box per case, and
+note the version, OS and date of the run.
+
+## Setup
+
+Build with `cargo build --release` and start the app from `target/release/`.
+If you have a usual suspects list, copy it aside first and restore it
+afterwards. It is `%APPDATA%\disk-usage\suspects.txt` on Windows and
+`~/Library/Application Support/disk-usage/suspects.txt` on macOS.
+
+Create the test folder (called `T` below) on Windows, in PowerShell 7:
+
+```powershell
+$T = "$env:TEMP\du-test"
+New-Item -ItemType Directory $T, $T\big, $T\small, $T\empty, $T\long, $T\denied
+fsutil file createnew $T\big\a.bin 10485760
+fsutil file createnew $T\big\b.bin 5242880
+fsutil file createnew $T\small\c.txt 1024
+fsutil file createnew "$T\long\$('x' * 150).txt" 0
+fsutil file createnew $T\denied\d.bin 1048576
+New-Item -ItemType Junction $T\link -Target $T\big
+icacls $T\denied /deny "${env:USERNAME}:(RD)"
+$T
+```
+
+On macOS:
+
+```sh
+T="$TMPDIR/du-test"
+mkdir -p "$T/big" "$T/small" "$T/empty" "$T/long" "$T/denied"
+mkfile 10m "$T/big/a.bin"; mkfile 5m "$T/big/b.bin"; mkfile 1k "$T/small/c.txt"
+touch "$T/long/$(printf 'x%.0s' {1..150}).txt"
+mkfile 1m "$T/denied/d.bin"
+ln -s "$T/big" "$T/link"; chmod 000 "$T/denied"
+echo "$T"
+```
+
+Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
+`T` (macOS: `chmod 755 "$T/denied"`, then delete `T`).
+
+## macOS differences
+
+- "Ctrl-click" means Cmd-click. "Open in Explorer" reads "Reveal in Finder".
+- Drives are `/` and the folders in `/Volumes`, not drive letters.
+- Sizes are space allocated on disk, so they can differ from Windows
+  ([ADR-0005](../tech/decisions/adr-0005-size-accounting.md)).
+- A symlink to a folder is listed as a file and still counted as a link not
+  followed. A Windows junction is not listed.
+- Privacy protection can deny some folders until access is granted.
+- The screen docs note that the macOS screens have not been checked by hand.
+
+## Smoke (about 5 minutes)
+
+| ID | Steps | Expected result | Pass |
+| --- | --- | --- | --- |
+| SM-01 | Start the app. | Window "Disk Usage" with toolbar, "Usual suspects" panel and the hint "Pick a drive or folder, then press Scan." The path is the first drive. | [ ] |
+| SM-02 | Type the path of `T` in the path field, click "Scan". | Tree with the root expanded; rows sorted by size, largest first. Disk line, usage bar and status bar appear. | [ ] |
+| SM-03 | Click the triangle of `big`, click it again. | It opens to `a.bin` (66.7%) and `b.bin` (33.3%), then closes. | [ ] |
+| SM-04 | Click `big`, Ctrl-click `small`. | Both rows highlighted; status bar shows "2 selected:" with total size and shares. | [ ] |
+| SM-05 | Right-click the name `small`, choose "Copy full path to clipboard", paste in a text editor. | The full path of `small`, no quotes, no trailing separator. | [ ] |
+| SM-06 | Right-click `big`, "Open in Explorer". | Explorer opens with `big` selected, not entered. | [ ] |
+| SM-07 | Right-click `big`, "Add to usual suspects", then click "Scan suspects". | `big` is in the panel; tree root "Usual suspects" holds a row with its full path. | [ ] |
+| SM-08 | In the menu (three lines, top right) choose "Light", then "Dark", then "About"; press Esc. | The theme changes at once and the menu closes each time; About opens and closes. | [ ] |
+
+## Choose a drive or folder
+
+| ID | Steps | Expected result | Pass |
+| --- | --- | --- | --- |
+| CH-01 | Open "Drive", pick another drive. | The path field shows its root; no scan starts. | [ ] |
+| CH-02 | Clear the path field, then type a relative path such as `abc`. | "Scan" is disabled both times. | [ ] |
+| CH-03 | With `T` as target, click "Choose folder...". | Window "Choose folder" shows `T`, its subfolders in path order, no files and no `link`. | [ ] |
+| CH-04 | Click a subfolder, then "Up" repeatedly. | The path follows; "Up" is disabled at the drive root. | [ ] |
+| CH-05 | Open a folder and click "Select this folder". | The picker closes, the path field shows the folder, no scan starts. | [ ] |
+| CH-06 | Open the picker, navigate, close it with its close button. | The target is unchanged. | [ ] |
+| CH-07 | In the picker, open `denied`. | A read error is shown; "Up" still works. | [ ] |
+| CH-08 | With the picker open, click "Scan". | The picker closes and the scan starts. | [ ] |
+
+## Scan and cancel
+
+| ID | Steps | Expected result | Pass |
+| --- | --- | --- | --- |
+| SC-01 | Scan a whole system drive. | Spinner with "Scanning: N folders, N files, size, N denied" keeps updating; the window stays responsive. | [ ] |
+| SC-02 | During that scan, try "Drive", the path field, "Choose folder...", "Scan" and "Scan suspects". | All are disabled; "Cancel" is shown. | [ ] |
+| SC-03 | Click "Cancel". | "Scan cancelled" at once, no partial tree, no status bar; controls are enabled. | [ ] |
+| SC-04 | Cancel a scan, then immediately scan `T`. | The result of `T` only. | [ ] |
+| SC-05 | Scan `T`, then scan another folder. | The old tree and selection are cleared as the new scan starts. | [ ] |
+| SC-06 | Scan `T` and read the status bar. | "Scanned: 15.0 MB in 4 files", a time, "Access denied: 1", "Links not followed: 1", "Other errors: 0" (macOS: 5 files). | [ ] |
+
+## Tree browse and expand
+
+| ID | Steps | Expected result | Pass |
+| --- | --- | --- | --- |
+| TR-01 | Check the columns after scanning `T`. | "Name", "Size", "% of parent", "Files"; sizes and file counts right-aligned; files have no file count. | [ ] |
+| TR-02 | Compare `big` and `small`. | `big` has a nearly full bar; `small` reads "<0.1%". | [ ] |
+| TR-03 | Look at `empty`. | Folder icon, 0 B, 0.0%, no triangle. | [ ] |
+| TR-04 | Scan a large folder, open several levels and scroll. | Column titles stay in place; rows are striped and highlight under the pointer. | [ ] |
+| TR-05 | Click a row, press Down and Up. | The selection moves one row and stays scrolled into view. | [ ] |
+| TR-06 | On a closed folder press Right twice, then Left three times. | Opens, steps to first child, steps back to the folder, closes it, goes to its parent. | [ ] |
+| TR-07 | Click in the path field, press arrow keys. | The cursor moves in the text; the tree selection does not move. | [ ] |
+
+## Selection
+
+| ID | Steps | Expected result | Pass |
+| --- | --- | --- | --- |
+| SE-01 | Click a row, then another, away from the name. | The whole row is selected; only one at a time. | [ ] |
+| SE-02 | Click a row, Shift-click one further down, then one above the first. | The range runs from the first clicked row each time. | [ ] |
+| SE-03 | Ctrl-click two rows, then Ctrl-click one of them again. | Rows are added, then that one is removed. | [ ] |
+| SE-04 | Select a row, press Shift-Down twice, Shift-Up once. | The range grows, then shrinks. | [ ] |
+| SE-05 | Open `big`, select `big` and `a.bin`. | "2 selected: 15.0 MB": the file is not counted twice. | [ ] |
+| SE-06 | With `a.bin` and `small` selected, close `big`. | `a.bin` is deselected; the bar shows the selection hint again. | [ ] |
+
+## Context menu
+
+| ID | Steps | Expected result | Pass |
+| --- | --- | --- | --- |
+| CM-01 | Right-click a file name, then a folder name. | Menu: "Open in Explorer", "Copy full path to clipboard", "Add to usual suspects". | [ ] |
+| CM-02 | Select two rows, right-click a third. | Only the third is selected. | [ ] |
+| CM-03 | Select two rows, right-click one of them, "Add to usual suspects". | The selection stays; both appear in the panel. | [ ] |
+| CM-04 | With two rows selected, right-click one, "Copy full path to clipboard". | Only the right-clicked row's path is copied. | [ ] |
+| CM-05 | "Open in Explorer" on `a.bin`, and on a name with spaces. | Explorer selects the item; the file is not opened or run. | [ ] |
+
+## Usual suspects
+
+| ID | Steps | Expected result | Pass |
+| --- | --- | --- | --- |
+| US-01 | Start with no saved list. | Hint "Right-click a name in the tree to add it."; "Scan suspects" and "Copy list" disabled; no error. | [ ] |
+| US-02 | Add `big`, then add it again. | Listed once, as name over parent path; the tooltip gives the full path. | [ ] |
+| US-03 | Add `small`, restart the app. | Both entries are still listed. | [ ] |
+| US-04 | Click "Copy list", paste. | Full paths, one per line, no quotes. | [ ] |
+| US-05 | Add `big\a.bin`, click "Scan suspects". | No disk line or bar; the line reads "Usual suspects: 3 listed · 1 inside another, counted once". | [ ] |
+| US-06 | In that tree, check the root row and the others. | The root "Usual suspects" has no context menu; other rows expand, select and reveal as usual, with no "% of disk". | [ ] |
+| US-07 | Add a new temporary folder, delete it in Explorer, scan suspects. | Its row says "(not found)", the line ends "1 not found"; the rest are scanned. | [ ] |
+| US-08 | Add `denied` from a scan of `T`, scan suspects. | Its row says "(access denied)", muted. | [ ] |
+| US-09 | Right-click a panel entry, "Remove". | It leaves the list and stays removed after a restart; the item on disk is untouched. | [ ] |
+| US-10 | Drag the panel's edge. | It resizes within limits; long names and paths end in an ellipsis. | [ ] |
+| US-11 | Close the app, add the line `abc` to `suspects.txt`, start the app. | "Cannot read ..." in the panel; the file is not overwritten. Remove the line afterwards. | [ ] |
+
+## Usage bar and unseen space
+
+| ID | Steps | Expected result | Pass |
+| --- | --- | --- | --- |
+| UB-01 | Scan `T` and compare the line with the drive's properties. | "Disk Usage: U GB (P%) out of T GB total. Giving F GB free (Q%)", free part green; U + F = T, P + Q = 100; bar filled to P. | [ ] |
+| UB-02 | Scan a whole drive that has unreadable system data. | "· N GB of used space not seen by the scan" if at least 1 GB and 1% of used; its tooltip lists possible causes. | [ ] |
+| UB-03 | Scan a folder, not a whole drive. | No unseen-space note. | [ ] |
+
+## Themes, About and window
+
+| ID | Steps | Expected result | Pass |
+| --- | --- | --- | --- |
+| TA-01 | With a tree shown, choose "Light" and "Dark" in the menu. | All panels change; text, bars, selection and muted rows stay readable. | [ ] |
+| TA-02 | Choose "System" and change the OS theme. | The app follows. | [ ] |
+| TA-03 | Choose a theme, restart. | "System" is selected again. | [ ] |
+| TA-04 | Open "About". | Version, read-only statement, author, license, credits, disclaimer and repository address. | [ ] |
+| TA-05 | Hover over the copy icon beside the link, click it, paste. | Tooltip "Copy link"; the icon turns into a check mark with tooltip "Copied"; the repository address is pasted; no browser opens. | [ ] |
+| TA-07 | Click the repository link in About. | The default browser opens the repository page. | [ ] |
+| TA-08 | Hover over the menu button, then open the menu. | Tooltip "Menu"; the current theme is marked. | [ ] |
+| TA-09 | Hover over "?" beside "Usual suspects", then click it, then click elsewhere. | The explanation shows on hover, stays after the click and closes on the outside click. | [ ] |
+| TA-06 | Close About with "Close", with Esc and by clicking outside. | All three close it. Arrow keys do not move the tree while it is open. | [ ] |
+| WI-01 | Shrink the window as far as it goes. | It stops at 880 x 420; toolbar, columns and status bar do not overlap. | [ ] |
+| WI-02 | Maximise. | The path field, names and share bars widen. | [ ] |
+| WI-03 | Resize and move the window, restart. | It opens at the default 1000 x 700. | [ ] |
+
+## Long names, access-denied, links and errors
+
+| ID | Steps | Expected result | Pass |
+| --- | --- | --- | --- |
+| ED-01 | Open `long` at the minimum window width. | The name ends in an ellipsis and does not cross into "Size". | [ ] |
+| ED-02 | "Copy full path" on the long name. | The complete path. | [ ] |
+| ED-03 | Look at `denied` after scanning `T`. | Muted, "(access denied)", 0 B; the rest is scanned. No elevation prompt. | [ ] |
+| ED-04 | Scan `denied` itself. | "Cannot scan: ..." in the middle of the window. | [ ] |
+| ED-05 | Scan a path that does not exist. | "Cannot scan: ..."; the app stays usable. | [ ] |
+| ED-06 | Look for `link` in the tree of `T`. | Not listed on Windows; its target is counted once, under `big`. | [ ] |
+| ED-07 | Scan `T\link` itself. | The link is followed and `a.bin` and `b.bin` are shown. | [ ] |
+| ED-08 | Scan `T`, delete a temporary file in it, then "Open in Explorer" on its row. | No crash; the tree is unchanged. | [ ] |
+
+## Read-only check
+
+Make sure `T` is set up and nothing else is changing it. Take the snapshot
+before starting the app and again after all cases above that use `T`, except
+those where you change `T` yourself (US-07, ED-08); or repeat smoke on a
+fresh `T`.
+
+```powershell
+Get-ChildItem $T -Recurse -Force -ErrorAction SilentlyContinue |
+  Select-Object FullName, Length, Attributes, CreationTimeUtc, LastWriteTimeUtc |
+  Export-Csv "$env:TEMP\du-before.csv"
+```
+
+On macOS:
+`find "$T" -exec stat -f '%N %z %p %m %c' {} + 2>/dev/null > /tmp/du-before.txt`
+
+| ID | Steps | Expected result | Pass |
+| --- | --- | --- | --- |
+| RO-01 | Take the snapshot again as `du-after` and compare the two files. | No difference. | [ ] |
+| RO-02 | Note the time of `suspects.txt`; scan, browse, copy, reveal and scan suspects without adding or removing. | The file's time is unchanged. | [ ] |
+| RO-03 | Check the config folder and the app's folder. | Only `disk-usage/suspects.txt` was written; no settings, log or cache files. | [ ] |
+| RO-04 | Go through every button and menu. | Nothing offers to delete, move, rename or change an item. | [ ] |

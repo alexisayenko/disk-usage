@@ -143,6 +143,7 @@ and rules):
 - [`release/README.md`](release/README.md) — per-release checklist,
   store metadata and legal-page drafts
 - [`tasks/README.md`](tasks/README.md) — task spec + frontmatter
+- [`test-plans/README.md`](test-plans/README.md) — manual UI/UX test plan
 - [`tech/README.md`](tech/README.md) — stack + decisions frame
 - [`tech/architecture.md`](tech/architecture.md) — crates, scan data flow,
   platform differences
@@ -194,6 +195,7 @@ docs/
 ├── tasks/                              # entry: tasks/README.md
 │   ├── README.md
 │   └── task-XXXX.md                    # numbered tasks
+├── test-plans/                         # entry: test-plans/README.md
 ├── tech/                               # entry: tech/README.md
 │   ├── architecture.md                 # crates, data flow, platforms
 │   ├── ci-cd.md                        # CI/CD playbook
@@ -226,6 +228,7 @@ Obsolete docs go to `archive/docs/` at repo root, not inside
 | Cross-folder feature specs (one file per verb) | [`product/features/`](product/features/) | Implementing or scoping a specific user-facing capability |
 | Per-release checklist, store metadata, legal drafts | [`release/`](release/) | Preparing or submitting a release |
 | Tasks (numbered, frontmatter-tagged) | [`tasks/`](tasks/) | Creating or closing a task; orienting at session start |
+| Manual UI/UX test plan | [`test-plans/`](test-plans/) | Checking workflows by hand, e.g. before a release |
 | Stack, ADRs, architecture | [`tech/`](tech/) | Anything implementation: framework, hosting, data, payments |
 | CI/CD, test layers, deploy and release paths | [`tech/ci-cd.md`](tech/ci-cd.md) | Setting up or changing a workflow, secret, or release path |
 | Screens (where the user is) | [`ui-ux/screens/`](ui-ux/screens/) | Building or changing a screen |
@@ -263,8 +266,6 @@ first real entry:
 
 - `release-notes/` (with `preview/` and `production/`
   sub-folders) — when shipping a release-notes pipeline.
-- `test-plans/` — when acceptance tests need a docs home
-  (separate from each feature spec's `Acceptance` section).
 - `workflows.md` — cross-feature flows that don't fit any one
   feature spec.
 - `time-tracking.md` — project-wide time log (separate from

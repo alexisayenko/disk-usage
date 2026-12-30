@@ -27,3 +27,8 @@ fn rejects_relative_paths() {
     assert!(reveal_arguments(Path::new("run.app")).is_none());
     assert!(reveal_arguments(Path::new("-a")).is_none());
 }
+
+#[test]
+fn the_opened_address_is_fixed() {
+    assert_eq!(REPOSITORY, "https://github.com/alexisayenko/disk-usage");
+}

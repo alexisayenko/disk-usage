@@ -29,6 +29,9 @@ use table::{Columns, ROW_HEIGHT};
 /// The name of the root row of a scan of the usual suspects.
 const SUSPECTS: &str = "Usual suspects";
 
+const SUSPECTS_HELP: &str = "Folders and files you check first when space runs out. Right-click a \
+    name in the tree to add one, then scan them without scanning the whole drive.";
+
 /// The choices of the theme switch, in reading order.
 const THEMES: [(egui::ThemePreference, &str); 3] = [
     (egui::ThemePreference::Light, "Light"),
@@ -158,6 +161,17 @@ impl Selection {
         }
         size
     }
+}
+
+/// What the rows of the tree asked for while they were drawn.
+#[derive(Default)]
+struct RowActions {
+    toggled: Option<Vec<usize>>,
+    /// The clicked row, and whether it was a right click.
+    clicked: Option<(Vec<usize>, bool)>,
+    reveal: Option<PathBuf>,
+    add: Option<Vec<usize>>,
+    copy: Option<String>,
 }
 
 struct App {
@@ -335,66 +349,13 @@ impl App {
     fn toolbar(&mut self, ui: &mut egui::Ui) {
         let idle = self.scan.is_none();
         ui.horizontal(|ui| {
-            ui.add_enabled_ui(idle, |ui| {
-                egui::ComboBox::from_id_salt("drive")
-                    .selected_text("Drive")
-                    .width(70.0)
-                    .show_ui(ui, |ui| {
-                        for drive in &self.drives {
-                            ui.selectable_value(
-                                &mut self.target,
-                                drive.clone(),
-                                drive.display().to_string(),
-                            );
-                        }
-                    });
-            });
+            ui.add_enabled_ui(idle, |ui| self.drive_picker(ui));
             // Laid out from the right, so that the path field takes what the buttons leave.
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("About").clicked() {
-                    self.about = true;
-                }
-                // Kept for this run only. Reversed, as this is laid out from the right.
-                let chosen = ui.ctx().options(|options| options.theme_preference);
-                for (theme, name) in THEMES.into_iter().rev() {
-                    if ui.selectable_label(chosen == theme, name).clicked() {
-                        ui.ctx().set_theme(theme);
-                    }
-                }
+                self.menu_button(ui);
                 ui.separator();
-                if !idle && ui.button("Cancel").clicked() {
-                    // The workers can be blocked in a slow read, so the window does not wait for them.
-                    if let Some(scan) = self.scan.take() {
-                        scan.progress.cancel();
-                        self.status = ScanError::Cancelled.to_string();
-                    }
-                }
-                let colors = palette::of(ui.visuals());
-                let text = egui::RichText::new("Scan")
-                    .color(colors.on_primary)
-                    .strong();
-                let scan = egui::Button::new(text)
-                    .fill(colors.primary)
-                    .min_size(vec2(88.0, 0.0));
-                if ui
-                    .add_enabled(idle && self.target.is_absolute(), scan)
-                    .clicked()
-                {
-                    self.browser = None;
-                    self.start_scan(ui.ctx());
-                }
-                ui.add_enabled_ui(idle, |ui| {
-                    if ui.button("Choose folder...").clicked() {
-                        self.browser = Some(Browser::new(self.target.clone()));
-                    }
-                    let mut text = self.target.to_string_lossy().into_owned();
-                    let field = egui::TextEdit::singleline(&mut text)
-                        .desired_width(ui.available_width())
-                        .margin(vec2(8.0, 5.0));
-                    if ui.add(field).changed() {
-                        self.target = PathBuf::from(text);
-                    }
-                });
+                self.scan_buttons(ui, idle);
+                ui.add_enabled_ui(idle, |ui| self.target_field(ui));
             });
         });
         if let Some(scan) = &self.scan {
@@ -411,6 +372,92 @@ impl App {
             });
         } else if self.tree.is_some() {
             self.usage(ui);
+        }
+    }
+
+    fn drive_picker(&mut self, ui: &mut egui::Ui) {
+        egui::ComboBox::from_id_salt("drive")
+            .selected_text("Drive")
+            .width(70.0)
+            .show_ui(ui, |ui| {
+                for drive in &self.drives {
+                    ui.selectable_value(
+                        &mut self.target,
+                        drive.clone(),
+                        drive.display().to_string(),
+                    );
+                }
+            });
+    }
+
+    /// The menu at the right edge, with the theme switch and About.
+    fn menu_button(&mut self, ui: &mut egui::Ui) {
+        let button = egui::Button::new("").min_size(vec2(32.0, 28.0));
+        let response = egui::menu::menu_custom_button(ui, button, |ui| self.menu(ui)).response;
+        // Painted, as the default fonts may lack the glyph.
+        let color = ui.style().interact(&response).fg_stroke.color;
+        let center = response.rect.center();
+        for y in [-5.0, 0.0, 5.0] {
+            let line = Rect::from_center_size(center + vec2(0.0, y), vec2(14.0, 2.0));
+            ui.painter().rect_filled(line, 1.0, color);
+        }
+        response.on_hover_text("Menu");
+    }
+
+    fn menu(&mut self, ui: &mut egui::Ui) {
+        let muted = palette::of(ui.visuals()).muted;
+        ui.label(egui::RichText::new("Theme").small().color(muted));
+        // Kept for this run only.
+        let chosen = ui.ctx().options(|options| options.theme_preference);
+        for (theme, name) in THEMES {
+            if ui.radio(chosen == theme, name).clicked() {
+                ui.ctx().set_theme(theme);
+                ui.close_menu();
+            }
+        }
+        ui.separator();
+        if ui.button("About").clicked() {
+            self.about = true;
+            ui.close_menu();
+        }
+    }
+
+    /// Cancel and Scan, added from the right.
+    fn scan_buttons(&mut self, ui: &mut egui::Ui, idle: bool) {
+        if !idle && ui.button("Cancel").clicked() {
+            // The workers can be blocked in a slow read, so the window does not wait for them.
+            if let Some(scan) = self.scan.take() {
+                scan.progress.cancel();
+                self.status = ScanError::Cancelled.to_string();
+            }
+        }
+        let colors = palette::of(ui.visuals());
+        let text = egui::RichText::new("Scan")
+            .color(colors.on_primary)
+            .strong();
+        let scan = egui::Button::new(text)
+            .fill(colors.primary)
+            .min_size(vec2(88.0, 0.0));
+        if ui
+            .add_enabled(idle && self.target.is_absolute(), scan)
+            .clicked()
+        {
+            self.browser = None;
+            self.start_scan(ui.ctx());
+        }
+    }
+
+    /// The folder button and the path field, added from the right.
+    fn target_field(&mut self, ui: &mut egui::Ui) {
+        if ui.button("Choose folder...").clicked() {
+            self.browser = Some(Browser::new(self.target.clone()));
+        }
+        let mut text = self.target.to_string_lossy().into_owned();
+        let field = egui::TextEdit::singleline(&mut text)
+            .desired_width(ui.available_width())
+            .margin(vec2(8.0, 5.0));
+        if ui.add(field).changed() {
+            self.target = PathBuf::from(text);
         }
     }
 
@@ -509,7 +556,10 @@ impl App {
     }
 
     fn suspects_panel(&mut self, ui: &mut egui::Ui) {
-        ui.heading(SUSPECTS);
+        ui.horizontal(|ui| {
+            ui.heading(SUSPECTS);
+            suspects_help(ui);
+        });
         let ready = self.scan.is_none() && !self.suspects.is_empty();
         let button = egui::Button::new("Scan suspects").min_size(vec2(ui.available_width(), 0.0));
         if ui.add_enabled(ready, button).clicked() {
@@ -554,133 +604,142 @@ impl App {
         let Some(tree) = &self.tree else {
             return;
         };
-        let height = ROW_HEIGHT;
-        let mut toggled = None;
-        let mut clicked = None;
-        let mut reveal = None;
-        let mut add = None;
-        let mut copy = None;
+        let mut actions = RowActions::default();
 
         ui.spacing_mut().item_spacing.y = 0.0;
         table::header(ui);
+        let reveal_selected = std::mem::take(&mut self.reveal_selected);
         let mut area = egui::ScrollArea::vertical()
             .auto_shrink(false)
             .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible);
-        if std::mem::take(&mut self.reveal_selected) {
-            let position = self
-                .rows
-                .iter()
-                .position(|row| Some(&row.index) == self.selection.cursor.as_ref());
-            if let Some(position) = position {
-                let top = position as f32 * height;
-                let (offset, view) = self.scroll;
-                if top < offset {
-                    area = area.vertical_scroll_offset(top);
-                } else if top + height > offset + view {
-                    area = area.vertical_scroll_offset(top + height - view);
-                }
-            }
+        if let Some(offset) = self.offset_to_cursor().filter(|_| reveal_selected) {
+            area = area.vertical_scroll_offset(offset);
         }
 
-        let output = area.show_rows(ui, height, self.rows.len(), |ui, range| {
+        let output = area.show_rows(ui, ROW_HEIGHT, self.rows.len(), |ui, range| {
             for (position, row) in range.clone().zip(&self.rows[range]) {
-                let (node, path) = resolve(tree, &row.index);
-                // Allocated before the cells, so that the buttons in the row stay on top.
-                let size = vec2(ui.available_width(), height);
-                let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
-                if response.clicked() {
-                    clicked = Some((row.index.clone(), false));
-                }
-                let colors = palette::of(ui.visuals());
-                if self.selection.picked.contains(&row.index) {
-                    ui.painter().rect_filled(rect, 4.0, colors.selected);
-                } else if ui.rect_contains_pointer(rect) {
-                    ui.painter().rect_filled(rect, 4.0, colors.hover);
-                } else if position % 2 == 1 {
-                    ui.painter().rect_filled(rect, 0.0, colors.stripe);
-                }
-
-                let columns = Columns::new(rect);
-                let muted = node.denied || node.problem.is_some();
-                let color = if muted { colors.muted } else { colors.strong };
-
-                let indent = columns.name.left() + row.index.len() as f32 * 18.0;
-                let slot =
-                    |left: f32| Rect::from_min_size(pos2(left, rect.top()), vec2(18.0, height));
-                if node.is_dir && !node.children.is_empty() {
-                    let at = slot(indent).intersect(columns.name);
-                    let id = ui.id().with(("toggle", &row.index));
-                    let toggle = ui.interact(at, id, egui::Sense::click());
-                    let icon = if self.expanded.contains(&row.index) {
-                        "⏷"
-                    } else {
-                        "⏵"
-                    };
-                    let tint = if toggle.hovered() {
-                        colors.strong
-                    } else {
-                        colors.muted
-                    };
-                    table::text(ui, at, Align2::CENTER_CENTER, icon, tint, true);
-                    if toggle.clicked() {
-                        toggled = Some(row.index.clone());
-                    }
-                }
-                if indent + 36.0 < columns.name.right() {
-                    table::icon(ui, slot(indent + 18.0), node.is_dir, muted);
-                }
-
-                let area = Rect::from_min_max(
-                    pos2(indent + 40.0, rect.top()),
-                    columns.name.right_bottom(),
-                );
-                if area.is_positive() {
-                    let builder = egui::UiBuilder::new()
-                        .id_salt(&row.index)
-                        .max_rect(area)
-                        .layout(egui::Layout::left_to_right(egui::Align::Center));
-                    let mut cell = ui.new_child(builder);
-                    let mut name = node.name.to_string_lossy().into_owned();
-                    name.push_str(note(node));
-                    let label = egui::Label::new(egui::RichText::new(name).color(color))
-                        .truncate()
-                        .selectable(false)
-                        .sense(egui::Sense::click());
-                    let label = cell.add(label);
-                    if label.clicked() || label.secondary_clicked() {
-                        clicked = Some((row.index.clone(), label.secondary_clicked()));
-                    }
-                    // The root of the usual suspects is not a path.
-                    if path.is_absolute() {
-                        label.context_menu(|ui| {
-                            if ui.button(explorer::LABEL).clicked() {
-                                reveal = Some(path.clone());
-                                ui.close_menu();
-                            }
-                            if ui.button("Copy full path to clipboard").clicked() {
-                                copy = Some(clipboard_path(&path));
-                                ui.close_menu();
-                            }
-                            if ui.button("Add to usual suspects").clicked() {
-                                add = Some(row.index.clone());
-                                ui.close_menu();
-                            }
-                        });
-                    }
-                }
-
-                let right = Align2::RIGHT_CENTER;
-                let value = format_size(node.size);
-                table::text(ui, columns.size, right, &value, color, false);
-                table::share(ui, columns.share, row.fraction, color);
-                if let Some(value) = files_cell(node) {
-                    table::text(ui, columns.files, right, &value, color, false);
-                }
+                self.show_row(ui, tree, position, row, &mut actions);
             }
         });
         self.scroll = (output.state.offset.y, output.inner_rect.height());
+        self.apply(ui, actions);
+    }
 
-        if let Some((index, secondary)) = clicked {
+    /// The scroll offset that brings the cursor's row into view, if it is out of it.
+    fn offset_to_cursor(&self) -> Option<f32> {
+        let position = self
+            .rows
+            .iter()
+            .position(|row| Some(&row.index) == self.selection.cursor.as_ref())?;
+        let top = position as f32 * ROW_HEIGHT;
+        let (offset, view) = self.scroll;
+        if top < offset {
+            Some(top)
+        } else {
+            (top + ROW_HEIGHT > offset + view).then_some(top + ROW_HEIGHT - view)
+        }
+    }
+
+    fn show_row(
+        &self,
+        ui: &mut egui::Ui,
+        tree: &Node,
+        position: usize,
+        row: &Row,
+        actions: &mut RowActions,
+    ) {
+        let (node, path) = resolve(tree, &row.index);
+        // Allocated before the cells, so that the buttons in the row stay on top.
+        let size = vec2(ui.available_width(), ROW_HEIGHT);
+        let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+        if response.clicked() {
+            actions.clicked = Some((row.index.clone(), false));
+        }
+        self.row_background(ui, rect, position, row);
+
+        let colors = palette::of(ui.visuals());
+        let columns = Columns::new(rect);
+        let muted = node.denied || node.problem.is_some();
+        let color = if muted { colors.muted } else { colors.strong };
+
+        let indent = columns.name.left() + row.index.len() as f32 * 18.0;
+        let slot = |left: f32| Rect::from_min_size(pos2(left, rect.top()), vec2(18.0, ROW_HEIGHT));
+        if node.is_dir && !node.children.is_empty() {
+            let at = slot(indent).intersect(columns.name);
+            self.folder_toggle(ui, at, row, actions);
+        }
+        if indent + 36.0 < columns.name.right() {
+            table::icon(ui, slot(indent + 18.0), node.is_dir, muted);
+        }
+
+        let area = Rect::from_min_max(pos2(indent + 40.0, rect.top()), columns.name.right_bottom());
+        if area.is_positive() {
+            let builder = egui::UiBuilder::new()
+                .id_salt(&row.index)
+                .max_rect(area)
+                .layout(egui::Layout::left_to_right(egui::Align::Center));
+            let mut cell = ui.new_child(builder);
+            let mut name = node.name.to_string_lossy().into_owned();
+            name.push_str(note(node));
+            let label = egui::Label::new(egui::RichText::new(name).color(color))
+                .truncate()
+                .selectable(false)
+                .sense(egui::Sense::click());
+            let label = cell.add(label);
+            if label.clicked() || label.secondary_clicked() {
+                actions.clicked = Some((row.index.clone(), label.secondary_clicked()));
+            }
+            // The root of the usual suspects is not a path.
+            if path.is_absolute() {
+                label.context_menu(|ui| name_menu(ui, &path, row, actions));
+            }
+        }
+
+        let right = Align2::RIGHT_CENTER;
+        let value = format_size(node.size);
+        table::text(ui, columns.size, right, &value, color, false);
+        table::share(ui, columns.share, row.fraction, color);
+        if let Some(value) = files_cell(node) {
+            table::text(ui, columns.files, right, &value, color, false);
+        }
+    }
+
+    /// Marks a selected or hovered row, and stripes every other one.
+    fn row_background(&self, ui: &egui::Ui, rect: Rect, position: usize, row: &Row) {
+        let colors = palette::of(ui.visuals());
+        if self.selection.picked.contains(&row.index) {
+            ui.painter().rect_filled(rect, 4.0, colors.selected);
+        } else if ui.rect_contains_pointer(rect) {
+            ui.painter().rect_filled(rect, 4.0, colors.hover);
+        } else if position % 2 == 1 {
+            ui.painter().rect_filled(rect, 0.0, colors.stripe);
+        }
+    }
+
+    /// The arrow that opens and closes a folder.
+    fn folder_toggle(&self, ui: &mut egui::Ui, at: Rect, row: &Row, actions: &mut RowActions) {
+        let id = ui.id().with(("toggle", &row.index));
+        let toggle = ui.interact(at, id, egui::Sense::click());
+        let icon = if self.expanded.contains(&row.index) {
+            "⏷"
+        } else {
+            "⏵"
+        };
+        let colors = palette::of(ui.visuals());
+        let tint = if toggle.hovered() {
+            colors.strong
+        } else {
+            colors.muted
+        };
+        table::text(ui, at, Align2::CENTER_CENTER, icon, tint, true);
+        if toggle.clicked() {
+            actions.toggled = Some(row.index.clone());
+        }
+    }
+
+    /// Carries out what the rows asked for, once they are no longer borrowed.
+    fn apply(&mut self, ui: &egui::Ui, actions: RowActions) {
+        if let Some((index, secondary)) = actions.clicked {
             let modifiers = ui.input(|i| i.modifiers);
             // A right click on a selected row keeps the selection for the menu.
             if !(secondary && self.selection.picked.contains(&index)) {
@@ -690,17 +749,20 @@ impl App {
             }
             ui.ctx().request_repaint();
         }
-        let added = add.map(|index| self.selection.paths(tree, &index));
-        if let Some(index) = toggled {
+        let added = actions
+            .add
+            .zip(self.tree.as_ref())
+            .map(|(index, tree)| self.selection.paths(tree, &index));
+        if let Some(index) = actions.toggled {
             if !self.expanded.remove(&index) {
                 self.expanded.insert(index);
             }
             self.rebuild_rows();
         }
-        if let Some(text) = copy {
+        if let Some(text) = actions.copy {
             ui.ctx().copy_text(text);
         }
-        if let Some(path) = reveal {
+        if let Some(path) = actions.reveal {
             if let Err(e) = explorer::reveal(&path) {
                 self.notice = Some(format!("{} failed: {e}", explorer::LABEL));
             }
@@ -708,6 +770,22 @@ impl App {
         if let Some(paths) = added {
             self.update_suspects("add to", |store| store.add(&paths));
         }
+    }
+}
+
+/// The context menu of a name in the tree.
+fn name_menu(ui: &mut egui::Ui, path: &Path, row: &Row, actions: &mut RowActions) {
+    if ui.button(explorer::LABEL).clicked() {
+        actions.reveal = Some(path.to_path_buf());
+        ui.close_menu();
+    }
+    if ui.button("Copy full path to clipboard").clicked() {
+        actions.copy = Some(clipboard_path(path));
+        ui.close_menu();
+    }
+    if ui.button("Add to usual suspects").clicked() {
+        actions.add = Some(row.index.clone());
+        ui.close_menu();
     }
 }
 
@@ -772,6 +850,30 @@ impl eframe::App for App {
 /// The Files column: a folder's file count; files leave it blank.
 fn files_cell(node: &Node) -> Option<String> {
     node.is_dir.then(|| format_count(node.files))
+}
+
+/// The "?" beside the heading of the panel: its text shows on hover, and stays after a click.
+fn suspects_help(ui: &mut egui::Ui) {
+    let id = ui.id().with("suspects help");
+    let button = egui::Button::new("?")
+        .small()
+        .corner_radius(9.0)
+        .min_size(vec2(18.0, 18.0));
+    let response = ui.add(button);
+    if response.clicked() {
+        ui.memory_mut(|memory| memory.toggle_popup(id));
+    }
+    let close = egui::PopupCloseBehavior::CloseOnClickOutside;
+    egui::popup_below_widget(ui, id, &response, close, |ui| {
+        ui.set_width(200.0);
+        // A popup justifies its text unless told otherwise.
+        ui.with_layout(egui::Layout::top_down(egui::Align::LEFT), |ui| {
+            ui.label(SUSPECTS_HELP);
+        });
+    });
+    if !ui.memory(|memory| memory.is_popup_open(id)) {
+        response.on_hover_text(SUSPECTS_HELP);
+    }
 }
 
 /// The name of a listed path and the folder that holds it; a drive root is all name.

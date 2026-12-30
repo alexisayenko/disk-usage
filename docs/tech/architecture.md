@@ -45,6 +45,7 @@ The tree is held in memory only. Children are sorted by size, then name.
 | Boundaries | none beyond links | other devices, firmlinks |
 | Link | reparse point | symlink |
 | Reveal | `explorer.exe /select` | `/usr/bin/open -R` |
+| Repository link | `explorer.exe <address>` | `/usr/bin/open <address>` |
 
 The drive list and reveal have Windows and macOS implementations only. The
 drive list is read once, at start.

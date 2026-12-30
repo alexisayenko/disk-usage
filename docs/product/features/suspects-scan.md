@@ -7,6 +7,8 @@ The user can keep a list of places to check and scan only those.
 - The "Usual suspects" panel on the left lists the saved paths, each as its
   name with the holding folder below; the tooltip gives the full path.
   Right-click one, then "Remove".
+- The "?" beside the panel's heading says what the list is for, on hover and
+  on click.
 - "Copy list" copies all full paths to the clipboard as plain text, one per
   line, without quotes. It is disabled when the list is empty.
 - "Scan suspects" scans only the listed folders and files. It is disabled when

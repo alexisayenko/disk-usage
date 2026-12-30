@@ -17,7 +17,7 @@ named the palettes to use.
   `Visuals`. No theme dependency and no theme file.
 - Some shades differ from the published ones for contrast: muted text, and the
   light green and red.
-- "Light", "Dark" and "System" are in the toolbar. "System" is the default.
+- "Light", "Dark" and "System" are in the toolbar's menu. "System" is the default.
 - The choice lasts until the app closes. Saving it would be a second written
   file, which [ADR-0001](adr-0001-read-only.md) and
   [ADR-0008](adr-0008-usual-suspects-list.md) rule out.

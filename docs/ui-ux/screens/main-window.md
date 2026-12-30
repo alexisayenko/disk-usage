@@ -6,13 +6,14 @@ a target, scan it and browse the result.
 ## Layout
 
 - **Toolbar:** "Drive" list, path field filling the free width, "Choose
-  folder...", "Scan" (the primary button), "Cancel" (only while scanning), the
-  "Light", "Dark", "System" switch and "About".
+  folder...", "Scan" (the primary button), "Cancel" (only while scanning) and
+  the menu button (three lines, tooltip "Menu") with "Theme" ("Light", "Dark",
+  "System") and "About".
 - **Under the toolbar:** a spinner with progress while scanning. After a scan,
   the disk's used, total and free space in whole GB with percentages (the free
   part in green), the used space not seen by a whole-drive scan, and a usage
   bar. After a scan of the usual suspects, a count of the listed paths instead.
-- **Usual suspects panel (left):** "Scan suspects", "Copy list", an error if the
+- **Usual suspects panel (left):** a "?" beside the heading, "Scan suspects", "Copy list", an error if the
   list cannot be read or written, and the saved paths as name over parent path.
 - **Size tree:** fixed column titles "Name", "Size", "% of parent", "Files";
   size and files are right-aligned, and the columns follow the window width.

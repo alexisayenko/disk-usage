@@ -1,7 +1,6 @@
 use std::io;
 use std::path::Path;
 
-#[cfg(target_os = "macos")]
 use std::ffi::OsStr;
 #[cfg(windows)]
 use std::ffi::OsString;
@@ -33,27 +32,53 @@ fn reveal_arguments(path: &Path) -> Option<[&OsStr; 2]> {
         .then(|| [OsStr::new("-R"), path.as_os_str()])
 }
 
-/// The single reviewed process launch in this application.
-#[allow(clippy::disallowed_types, clippy::disallowed_methods)]
+/// The one web address this application opens (ADR-0011).
+pub const REPOSITORY: &str = "https://github.com/alexisayenko/disk-usage";
+
+/// Shows the item selected in Explorer or Finder.
 pub fn reveal(path: &Path) -> io::Result<()> {
     #[cfg(windows)]
-    let (program, argument) = {
+    {
         let argument = select_argument(path).ok_or(io::ErrorKind::InvalidInput)?;
-        let windows = std::env::var_os("SystemRoot").ok_or(io::ErrorKind::NotFound)?;
-        (Path::new(&windows).join("explorer.exe"), argument)
-    };
+        launch(&explorer()?, &[&argument])
+    }
     #[cfg(target_os = "macos")]
-    let (program, arguments) = (
-        "/usr/bin/open",
-        reveal_arguments(path).ok_or(io::ErrorKind::InvalidInput)?,
-    );
+    {
+        let arguments = reveal_arguments(path).ok_or(io::ErrorKind::InvalidInput)?;
+        launch(Path::new(OPEN), &arguments)
+    }
+}
 
+/// Opens `REPOSITORY` in the default browser. It takes no argument, so nothing else can be opened.
+pub fn open_repository() -> io::Result<()> {
+    #[cfg(windows)]
+    let program = explorer()?;
+    #[cfg(target_os = "macos")]
+    let program = std::path::PathBuf::from(OPEN);
+    launch(&program, &[OsStr::new(REPOSITORY)])
+}
+
+#[cfg(windows)]
+fn explorer() -> io::Result<std::path::PathBuf> {
+    let windows = std::env::var_os("SystemRoot").ok_or(io::ErrorKind::NotFound)?;
+    Ok(Path::new(&windows).join("explorer.exe"))
+}
+
+#[cfg(target_os = "macos")]
+const OPEN: &str = "/usr/bin/open";
+
+/// The single reviewed process launch in this application.
+#[allow(clippy::disallowed_types, clippy::disallowed_methods)]
+fn launch(program: &Path, arguments: &[&OsStr]) -> io::Result<()> {
     let mut command = std::process::Command::new(program);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        // Explorer needs the quotes around the path only, hence `raw_arg`. No shell is involved.
-        command.raw_arg(argument).spawn().map(drop)
+        // Explorer needs the quotes around a path only, hence `raw_arg`. No shell is involved.
+        for argument in arguments {
+            command.raw_arg(argument);
+        }
+        command.spawn().map(drop)
     }
     // `status` reaps the short-lived `open` process.
     #[cfg(target_os = "macos")]

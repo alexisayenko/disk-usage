@@ -51,6 +51,7 @@ rationale per rule so future-us can revisit.
 
 - Popup dismissal: the "Choose folder" window has a close button; the About
   window closes with "Close", Esc or a click outside.
+- The toolbar menu closes after a choice.
 - Tabs: n/a.
 - Gestures: right-click a name for "Open in Explorer" ("Reveal in Finder" on
   macOS).
