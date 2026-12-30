@@ -30,11 +30,16 @@ rationale per rule so future-us can revisit.
 ### Color
 
 - Destructive color: n/a, the app has no destructive actions.
-- Accent color: not decided (egui default theme).
+- Dark theme: One Dark. Light theme: Nord Snow Storm with Polar Night text
+  ([ADR-0009](../tech/decisions/adr-0009-two-code-defined-themes.md)). All
+  colours are in `app/src/palette.rs`; views take them from there.
+- Text is at least 4.5:1 against its background, and row stripes are barely
+  visible; a test in `palette.rs` checks both.
+- Green marks free space only.
 
 ### Typography
 
-- Type scale: egui defaults.
+- Type scale: heading 16, body and buttons 14, secondary text 12.
 - Typeface: egui default fonts.
 
 ### Motion
@@ -44,7 +49,8 @@ rationale per rule so future-us can revisit.
 
 ### Interaction
 
-- Popup dismissal: the "Choose folder" window has a close button.
+- Popup dismissal: the "Choose folder" window has a close button; the About
+  window closes with "Close", Esc or a click outside.
 - Tabs: n/a.
 - Gestures: right-click a name for "Open in Explorer" ("Reveal in Finder" on
   macOS).
@@ -52,6 +58,7 @@ rationale per rule so future-us can revisit.
 ### Voice & copy
 
 - Tone: plain and neutral, English.
+- Say only what is known, e.g. "not seen by the scan", not "no access".
 - Sentence case.
 - Error messages state what failed, e.g. "Cannot scan: ...".
 

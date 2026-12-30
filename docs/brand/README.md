@@ -30,7 +30,8 @@ owns identity / spirit; the style guide operationalizes it.
 
 - **Name**: Working name "Disk Usage" (window title and package `disk-usage`).
 - **Visual direction**: Not decided.
-  - **Palette**: Not decided.
+  - **Palette**: One Dark and Nord Snow Storm in the app
+    ([ADR-0009](../tech/decisions/adr-0009-two-code-defined-themes.md)).
   - **Texture**: Not decided.
   - **Typography**: egui default fonts; no brand typeface decided.
   - **Mark**: Not decided.
@@ -44,7 +45,7 @@ Per-folder applications live with their code.
 
 | Where it appears | Location |
 | --- | --- |
-| App icon | Not decided |
+| App icon | Window icon drawn by `app/src/style.rs`: three bars on blue. The `.exe` file has none |
 | n/a | n/a |
 | n/a | n/a |
 

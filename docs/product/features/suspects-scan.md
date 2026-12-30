@@ -4,8 +4,11 @@ The user can keep a list of places to check and scan only those.
 
 - Right-click a name in the tree, then "Add to usual suspects". On a row that
   is part of a multiple selection, all selected rows are added.
-- The "Usual suspects" panel on the left lists the saved paths. Right-click
-  one, then "Remove".
+- The "Usual suspects" panel on the left lists the saved paths, each as its
+  name with the holding folder below; the tooltip gives the full path.
+  Right-click one, then "Remove".
+- "Copy list" copies all full paths to the clipboard as plain text, one per
+  line, without quotes. It is disabled when the list is empty.
 - "Scan suspects" scans only the listed folders and files. It is disabled when
   the list is empty or a scan is running; progress and "Cancel" work as for any
   [scan](target-scan.md).
@@ -16,7 +19,7 @@ The user can keep a list of places to check and scan only those.
   "(access denied)" or "(cannot be read)". The rest are still scanned.
 - A listed link to a folder is opened, as a scan target is; links inside are
   not followed.
-- The first status line gives how many paths are listed, inside another and not
+- The line under the toolbar gives how many paths are listed, inside another and not
   found, in place of the disk's use, because the paths can be on several disks.
 - The list is kept between runs in one file
   ([ADR-0008](../../tech/decisions/adr-0008-usual-suspects-list.md)). A
@@ -29,3 +32,4 @@ Concepts: [scan target](../concepts/scan-target.md),
 ## Related tasks
 
 - [task-0011](../../tasks/task-0011.md) — first version.
+- [task-0015](../../tasks/task-0015.md) — panel layout and "Copy list".

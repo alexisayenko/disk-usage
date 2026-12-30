@@ -18,3 +18,4 @@ down, they say "not recorded".
 | [0006](adr-0006-volume-boundaries.md) | macOS volume and firmlink boundaries | Accepted |
 | [0007](adr-0007-links-not-followed.md) | Links are not followed | Accepted |
 | [0008](adr-0008-usual-suspects-list.md) | One written file, the usual suspects list | Accepted |
+| [0009](adr-0009-two-code-defined-themes.md) | Two code-defined themes, choice not saved | Accepted |

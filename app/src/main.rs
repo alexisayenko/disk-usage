@@ -3,9 +3,13 @@
 #![cfg_attr(not(test), deny(clippy::disallowed_methods, clippy::disallowed_types))]
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
 
+mod about;
 mod browser;
 mod explorer;
+mod palette;
+mod style;
 mod suspects;
+mod table;
 
 use std::collections::{BTreeSet, HashSet};
 use std::io;
@@ -15,25 +19,40 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use eframe::egui;
+use eframe::egui::{self, pos2, vec2, Align2, Rect};
 use scanner::{Node, Progress, ScanError};
 
 use browser::{Browser, Outcome};
 use suspects::Store;
+use table::{Columns, ROW_HEIGHT};
 
 /// The name of the root row of a scan of the usual suspects.
 const SUSPECTS: &str = "Usual suspects";
 
+/// The choices of the theme switch, in reading order.
+const THEMES: [(egui::ThemePreference, &str); 3] = [
+    (egui::ThemePreference::Light, "Light"),
+    (egui::ThemePreference::Dark, "Dark"),
+    (egui::ThemePreference::System, "System"),
+];
+
 fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([1000.0, 700.0]),
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size([1000.0, 700.0])
+            .with_min_inner_size([880.0, 420.0])
+            .with_icon(style::icon()),
         persist_window: false,
         ..Default::default()
     };
     eframe::run_native(
         "Disk Usage",
         options,
-        Box::new(|_| Ok(Box::new(App::new()))),
+        Box::new(|creation| {
+            style::apply(&creation.egui_ctx);
+            palette::apply(&creation.egui_ctx);
+            Ok(Box::new(App::new()))
+        }),
     )
 }
 
@@ -153,7 +172,15 @@ struct App {
     reveal_selected: bool,
     scroll: (f32, f32),
     rows: Vec<Row>,
+    /// A message, or after a scan the three lines of `summary`.
     status: String,
+    /// The used space of a scanned drive that the scan did not see.
+    unseen: Option<String>,
+    /// A failure that leaves the results on screen.
+    notice: Option<String>,
+    /// Whether the About window is up, and the icon it shows once loaded.
+    about: bool,
+    icon: Option<egui::TextureHandle>,
     store: Option<Store>,
     suspects: Vec<PathBuf>,
     suspects_error: Option<String>,
@@ -175,6 +202,10 @@ impl App {
             scroll: (0.0, 0.0),
             rows: Vec::new(),
             status: "Pick a drive or folder, then press Scan.".into(),
+            unseen: None,
+            notice: None,
+            about: false,
+            icon: None,
             store: Store::user(),
             suspects: Vec::new(),
             suspects_error: None,
@@ -235,6 +266,9 @@ impl App {
         self.rows.clear();
         self.expanded.clear();
         self.selection = Selection::default();
+        self.disk = None;
+        self.unseen = None;
+        self.notice = None;
         self.scan = Some(Scan {
             progress,
             result,
@@ -267,6 +301,10 @@ impl App {
                         .map(|disk| (disk.total_space(), disk.available_space())),
                 };
                 self.disk = disk;
+                let whole = scan.listed.is_none() && self.drives.iter().any(|d| *d == tree.name);
+                self.unseen = disk
+                    .filter(|_| whole)
+                    .and_then(|(total, free)| unseen_line(total, free, tree.size));
                 self.status = summary(&Totals {
                     disk,
                     suspects: scan.listed.map(|listed| Listed::new(listed, &tree)),
@@ -310,54 +348,114 @@ impl App {
                             );
                         }
                     });
-                let mut text = self.target.to_string_lossy().into_owned();
-                if ui
-                    .add(egui::TextEdit::singleline(&mut text).desired_width(360.0))
-                    .changed()
-                {
-                    self.target = PathBuf::from(text);
-                }
-                if ui.button("Choose folder...").clicked() {
-                    self.browser = Some(Browser::new(self.target.clone()));
-                }
             });
-            if ui
-                .add_enabled(idle && self.target.is_absolute(), egui::Button::new("Scan"))
-                .clicked()
-            {
-                self.browser = None;
-                self.start_scan(ui.ctx());
-            }
-            if ui.add_enabled(!idle, egui::Button::new("Cancel")).clicked() {
-                // The workers can be blocked in a slow read, so the window does not wait for them.
-                if let Some(scan) = self.scan.take() {
-                    scan.progress.cancel();
-                    self.status = ScanError::Cancelled.to_string();
+            // Laid out from the right, so that the path field takes what the buttons leave.
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.button("About").clicked() {
+                    self.about = true;
                 }
+                // Kept for this run only. Reversed, as this is laid out from the right.
+                let chosen = ui.ctx().options(|options| options.theme_preference);
+                for (theme, name) in THEMES.into_iter().rev() {
+                    if ui.selectable_label(chosen == theme, name).clicked() {
+                        ui.ctx().set_theme(theme);
+                    }
+                }
+                ui.separator();
+                if !idle && ui.button("Cancel").clicked() {
+                    // The workers can be blocked in a slow read, so the window does not wait for them.
+                    if let Some(scan) = self.scan.take() {
+                        scan.progress.cancel();
+                        self.status = ScanError::Cancelled.to_string();
+                    }
+                }
+                let colors = palette::of(ui.visuals());
+                let text = egui::RichText::new("Scan")
+                    .color(colors.on_primary)
+                    .strong();
+                let scan = egui::Button::new(text)
+                    .fill(colors.primary)
+                    .min_size(vec2(88.0, 0.0));
+                if ui
+                    .add_enabled(idle && self.target.is_absolute(), scan)
+                    .clicked()
+                {
+                    self.browser = None;
+                    self.start_scan(ui.ctx());
+                }
+                ui.add_enabled_ui(idle, |ui| {
+                    if ui.button("Choose folder...").clicked() {
+                        self.browser = Some(Browser::new(self.target.clone()));
+                    }
+                    let mut text = self.target.to_string_lossy().into_owned();
+                    let field = egui::TextEdit::singleline(&mut text)
+                        .desired_width(ui.available_width())
+                        .margin(vec2(8.0, 5.0));
+                    if ui.add(field).changed() {
+                        self.target = PathBuf::from(text);
+                    }
+                });
+            });
+        });
+        if let Some(scan) = &self.scan {
+            let p = &scan.progress;
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(format!(
+                    "Scanning: {} folders, {}, {}, {} denied",
+                    format_count(p.dirs.load(Relaxed)),
+                    format_files(p.files.load(Relaxed)),
+                    format_size(p.bytes.load(Relaxed)),
+                    format_count(p.denied.load(Relaxed)),
+                ));
+            });
+        } else if self.tree.is_some() {
+            self.usage(ui);
+        }
+    }
+
+    /// The disk line of the last scan and, for a disk of known size, its bar.
+    fn usage(&self, ui: &mut egui::Ui) {
+        let headline = self.status.lines().next().unwrap_or_default();
+        ui.horizontal_wrapped(|ui| {
+            ui.label(status_text(ui, headline));
+            if let Some(unseen) = &self.unseen {
+                ui.label(format!("· {unseen}")).on_hover_text(
+                    "Used space minus the scanned size. It can include folders that could \
+                         not be read, file system data and restore points.",
+                );
             }
         });
-        match &self.scan {
-            Some(scan) => {
-                let p = &scan.progress;
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label(format!(
-                        "Scanning: {} folders, {} files, {}, {} denied",
-                        format_count(p.dirs.load(Relaxed)),
-                        format_count(p.files.load(Relaxed)),
-                        format_size(p.bytes.load(Relaxed)),
-                        format_count(p.denied.load(Relaxed)),
-                    ));
-                });
-            }
-            None => {
-                ui.label(status_text(ui, &self.status));
-            }
+        if let Some((total, free)) = self.disk.filter(|disk| disk.0 > 0) {
+            let size = vec2(ui.available_width(), 8.0);
+            let (track, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+            table::bar(ui, track, total.saturating_sub(free) as f32 / total as f32);
+        }
+    }
+
+    /// Scan counts on the left, the selection or its hint on the right.
+    fn status_bar(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_wrapped(|ui| {
+            let counts: Vec<&str> = self.status.lines().skip(1).collect();
+            let colors = palette::of(ui.visuals());
+            let counts = egui::RichText::new(counts.join(" · ")).small();
+            ui.label(counts.color(colors.muted));
+            ui.separator();
+            let selection = egui::RichText::new(self.selection_summary()).small();
+            let several = self.selection.picked.len() > 1;
+            ui.label(if several {
+                selection.strong()
+            } else {
+                selection.color(colors.muted)
+            });
+        });
+        if let Some(notice) = &self.notice {
+            ui.colored_label(ui.visuals().error_fg_color, notice);
         }
     }
 
     fn handle_keys(&mut self, ctx: &egui::Context) {
-        if self.browser.is_some() || ctx.wants_keyboard_input() {
+        if self.about || self.browser.is_some() || ctx.wants_keyboard_input() {
             return;
         }
         let Some(tree) = &self.tree else {
@@ -413,12 +511,18 @@ impl App {
     fn suspects_panel(&mut self, ui: &mut egui::Ui) {
         ui.heading(SUSPECTS);
         let ready = self.scan.is_none() && !self.suspects.is_empty();
-        if ui
-            .add_enabled(ready, egui::Button::new("Scan suspects"))
-            .clicked()
-        {
+        let button = egui::Button::new("Scan suspects").min_size(vec2(ui.available_width(), 0.0));
+        if ui.add_enabled(ready, button).clicked() {
             self.browser = None;
             self.start_suspects_scan(ui.ctx());
+        }
+        let button = egui::Button::new("Copy list").min_size(vec2(ui.available_width(), 0.0));
+        if ui
+            .add_enabled(!self.suspects.is_empty(), button)
+            .on_hover_text("Copy all paths to the clipboard, one per line")
+            .clicked()
+        {
+            ui.ctx().copy_text(list_text(&self.suspects));
         }
         if let Some(error) = &self.suspects_error {
             ui.colored_label(ui.visuals().error_fg_color, error);
@@ -431,12 +535,9 @@ impl App {
         egui::ScrollArea::vertical()
             .auto_shrink(false)
             .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
                 for path in &self.suspects {
-                    let label = egui::Label::new(path.display().to_string())
-                        .wrap()
-                        .selectable(false)
-                        .sense(egui::Sense::click());
-                    ui.add(label).context_menu(|ui| {
+                    suspect_entry(ui, path).context_menu(|ui| {
                         if ui.button("Remove").clicked() {
                             removed = Some(path.clone());
                             ui.close_menu();
@@ -453,21 +554,25 @@ impl App {
         let Some(tree) = &self.tree else {
             return;
         };
-        let height = ui.spacing().interact_size.y;
+        let height = ROW_HEIGHT;
         let mut toggled = None;
         let mut clicked = None;
         let mut reveal = None;
         let mut add = None;
         let mut copy = None;
 
-        let mut area = egui::ScrollArea::vertical().auto_shrink(false);
+        ui.spacing_mut().item_spacing.y = 0.0;
+        table::header(ui);
+        let mut area = egui::ScrollArea::vertical()
+            .auto_shrink(false)
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible);
         if std::mem::take(&mut self.reveal_selected) {
             let position = self
                 .rows
                 .iter()
                 .position(|row| Some(&row.index) == self.selection.cursor.as_ref());
             if let Some(position) = position {
-                let top = position as f32 * (height + ui.spacing().item_spacing.y);
+                let top = position as f32 * height;
                 let (offset, view) = self.scroll;
                 if top < offset {
                     area = area.vertical_scroll_offset(top);
@@ -478,89 +583,99 @@ impl App {
         }
 
         let output = area.show_rows(ui, height, self.rows.len(), |ui, range| {
-            for row in &self.rows[range] {
+            for (position, row) in range.clone().zip(&self.rows[range]) {
                 let (node, path) = resolve(tree, &row.index);
-                // Registered before the cells, so that the buttons in the row stay on top.
-                let rect = egui::Rect::from_min_size(
-                    ui.cursor().min,
-                    egui::vec2(ui.available_width(), height),
-                );
-                let id = ui.id().with(&row.index);
-                if ui.interact(rect, id, egui::Sense::click()).clicked() {
+                // Allocated before the cells, so that the buttons in the row stay on top.
+                let size = vec2(ui.available_width(), height);
+                let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+                if response.clicked() {
                     clicked = Some((row.index.clone(), false));
                 }
+                let colors = palette::of(ui.visuals());
                 if self.selection.picked.contains(&row.index) {
-                    let fill = ui.visuals().selection.bg_fill.gamma_multiply(0.45);
-                    ui.painter().rect_filled(rect, 4.0, fill);
+                    ui.painter().rect_filled(rect, 4.0, colors.selected);
+                } else if ui.rect_contains_pointer(rect) {
+                    ui.painter().rect_filled(rect, 4.0, colors.hover);
+                } else if position % 2 == 1 {
+                    ui.painter().rect_filled(rect, 0.0, colors.stripe);
                 }
-                ui.horizontal(|ui| {
-                    ui.style_mut().interaction.selectable_labels = false;
-                    let name_width = (ui.available_width() - 480.0).max(200.0);
-                    cell(ui, name_width, height, |ui| {
-                        ui.add_space(row.index.len() as f32 * 16.0);
-                        if node.is_dir && !node.children.is_empty() {
-                            let icon = if self.expanded.contains(&row.index) {
-                                "⏷"
-                            } else {
-                                "⏵"
-                            };
-                            if ui.small_button(icon).clicked() {
-                                toggled = Some(row.index.clone());
+
+                let columns = Columns::new(rect);
+                let muted = node.denied || node.problem.is_some();
+                let color = if muted { colors.muted } else { colors.strong };
+
+                let indent = columns.name.left() + row.index.len() as f32 * 18.0;
+                let slot =
+                    |left: f32| Rect::from_min_size(pos2(left, rect.top()), vec2(18.0, height));
+                if node.is_dir && !node.children.is_empty() {
+                    let at = slot(indent).intersect(columns.name);
+                    let id = ui.id().with(("toggle", &row.index));
+                    let toggle = ui.interact(at, id, egui::Sense::click());
+                    let icon = if self.expanded.contains(&row.index) {
+                        "⏷"
+                    } else {
+                        "⏵"
+                    };
+                    let tint = if toggle.hovered() {
+                        colors.strong
+                    } else {
+                        colors.muted
+                    };
+                    table::text(ui, at, Align2::CENTER_CENTER, icon, tint, true);
+                    if toggle.clicked() {
+                        toggled = Some(row.index.clone());
+                    }
+                }
+                if indent + 36.0 < columns.name.right() {
+                    table::icon(ui, slot(indent + 18.0), node.is_dir, muted);
+                }
+
+                let area = Rect::from_min_max(
+                    pos2(indent + 40.0, rect.top()),
+                    columns.name.right_bottom(),
+                );
+                if area.is_positive() {
+                    let builder = egui::UiBuilder::new()
+                        .id_salt(&row.index)
+                        .max_rect(area)
+                        .layout(egui::Layout::left_to_right(egui::Align::Center));
+                    let mut cell = ui.new_child(builder);
+                    let mut name = node.name.to_string_lossy().into_owned();
+                    name.push_str(note(node));
+                    let label = egui::Label::new(egui::RichText::new(name).color(color))
+                        .truncate()
+                        .selectable(false)
+                        .sense(egui::Sense::click());
+                    let label = cell.add(label);
+                    if label.clicked() || label.secondary_clicked() {
+                        clicked = Some((row.index.clone(), label.secondary_clicked()));
+                    }
+                    // The root of the usual suspects is not a path.
+                    if path.is_absolute() {
+                        label.context_menu(|ui| {
+                            if ui.button(explorer::LABEL).clicked() {
+                                reveal = Some(path.clone());
+                                ui.close_menu();
                             }
-                        } else {
-                            ui.add_space(20.0);
-                        }
-                        let mut name = node.name.to_string_lossy().into_owned();
-                        if node.is_dir
-                            && !row.index.is_empty()
-                            && !name.ends_with(std::path::is_separator)
-                        {
-                            name.push(std::path::MAIN_SEPARATOR);
-                        }
-                        name.push_str(note(node));
-                        let label = egui::Label::new(name)
-                            .truncate()
-                            .sense(egui::Sense::click());
-                        let label = ui.add(label);
-                        if label.clicked() || label.secondary_clicked() {
-                            clicked = Some((row.index.clone(), label.secondary_clicked()));
-                        }
-                        // The root of the usual suspects is not a path.
-                        if path.is_absolute() {
-                            label.context_menu(|ui| {
-                                if ui.button(explorer::LABEL).clicked() {
-                                    reveal = Some(path.clone());
-                                    ui.close_menu();
-                                }
-                                if ui.button("Copy full path to clipboard").clicked() {
-                                    copy = Some(clipboard_path(&path));
-                                    ui.close_menu();
-                                }
-                                if ui.button("Add to usual suspects").clicked() {
-                                    add = Some(row.index.clone());
-                                    ui.close_menu();
-                                }
-                            });
-                        }
-                    });
-                    cell(ui, 90.0, height, |ui| {
-                        ui.label(format_size(node.size));
-                    });
-                    cell(ui, 140.0, height, |ui| {
-                        ui.add(
-                            egui::ProgressBar::new(row.fraction)
-                                .desired_width(130.0)
-                                .text(format!("{:.1}%", row.fraction * 100.0)),
-                        );
-                    });
-                    cell(ui, 110.0, height, |ui| {
-                        let overall = node.size as f64 / tree.size.max(1) as f64;
-                        ui.label(format!("{:.1}% of total", overall * 100.0));
-                    });
-                    cell(ui, 90.0, height, |ui| {
-                        ui.label(format!("{} files", format_count(node.files)));
-                    });
-                });
+                            if ui.button("Copy full path to clipboard").clicked() {
+                                copy = Some(clipboard_path(&path));
+                                ui.close_menu();
+                            }
+                            if ui.button("Add to usual suspects").clicked() {
+                                add = Some(row.index.clone());
+                                ui.close_menu();
+                            }
+                        });
+                    }
+                }
+
+                let right = Align2::RIGHT_CENTER;
+                let value = format_size(node.size);
+                table::text(ui, columns.size, right, &value, color, false);
+                table::share(ui, columns.share, row.fraction, color);
+                if let Some(value) = files_cell(node) {
+                    table::text(ui, columns.files, right, &value, color, false);
+                }
             }
         });
         self.scroll = (output.state.offset.y, output.inner_rect.height());
@@ -587,7 +702,7 @@ impl App {
         }
         if let Some(path) = reveal {
             if let Err(e) = explorer::reveal(&path) {
-                self.status = format!("{} failed: {e}", explorer::LABEL);
+                self.notice = Some(format!("{} failed: {e}", explorer::LABEL));
             }
         }
         if let Some(paths) = added {
@@ -599,17 +714,36 @@ impl App {
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_scan();
-        egui::TopBottomPanel::top("toolbar").show(ctx, |ui| self.toolbar(ui));
+        let colors = palette::of(&ctx.style().visuals);
+        let chrome = egui::Frame::new()
+            .fill(colors.chrome)
+            .inner_margin(egui::Margin::symmetric(12, 8));
+        egui::TopBottomPanel::top("toolbar")
+            .frame(chrome)
+            .show(ctx, |ui| self.toolbar(ui));
         self.handle_keys(ctx);
-        egui::SidePanel::left("suspects")
-            .default_width(220.0)
-            .show(ctx, |ui| self.suspects_panel(ui));
         if self.tree.is_some() {
-            egui::TopBottomPanel::bottom("selection").show(ctx, |ui| {
-                ui.label(self.selection_summary());
-            });
+            egui::TopBottomPanel::bottom("status")
+                .frame(chrome.inner_margin(egui::Margin::symmetric(12, 4)))
+                .show(ctx, |ui| self.status_bar(ui));
         }
-        egui::CentralPanel::default().show(ctx, |ui| self.tree_view(ui));
+        egui::SidePanel::left("suspects")
+            .frame(chrome)
+            .default_width(230.0)
+            .width_range(180.0..=360.0)
+            .show(ctx, |ui| self.suspects_panel(ui));
+        let content = egui::Frame::central_panel(&ctx.style()).inner_margin(8);
+        egui::CentralPanel::default()
+            .frame(content)
+            .show(ctx, |ui| {
+                if self.tree.is_some() {
+                    self.tree_view(ui);
+                } else if self.scan.is_none() {
+                    ui.centered_and_justified(|ui| {
+                        ui.label(&self.status);
+                    });
+                }
+            });
         if let Some(browser) = &mut self.browser {
             match browser.show(ctx) {
                 Outcome::Open => {}
@@ -620,21 +754,56 @@ impl eframe::App for App {
                 }
             }
         }
+        if self.about {
+            let icon = self.icon.get_or_insert_with(|| {
+                let icon = style::icon();
+                let size = [icon.width as usize, icon.height as usize];
+                let image = egui::ColorImage::from_rgba_unmultiplied(size, &icon.rgba);
+                ctx.load_texture("icon", image, egui::TextureOptions::LINEAR)
+            });
+            self.about = !about::show(ctx, icon);
+        }
         if self.scan.is_some() {
             ctx.request_repaint_after(Duration::from_millis(100));
         }
     }
 }
 
-fn cell(ui: &mut egui::Ui, width: f32, height: f32, content: impl FnOnce(&mut egui::Ui)) {
-    ui.allocate_ui_with_layout(
-        egui::vec2(width, height),
-        egui::Layout::left_to_right(egui::Align::Center),
-        |ui| {
-            ui.set_min_width(width);
-            content(ui);
-        },
-    );
+/// The Files column: a folder's file count; files leave it blank.
+fn files_cell(node: &Node) -> Option<String> {
+    node.is_dir.then(|| format_count(node.files))
+}
+
+/// The name of a listed path and the folder that holds it; a drive root is all name.
+fn split_entry(path: &Path) -> (String, String) {
+    match (path.file_name(), path.parent()) {
+        (Some(name), Some(parent)) => (
+            name.to_string_lossy().into_owned(),
+            parent.display().to_string(),
+        ),
+        _ => (path.display().to_string(), String::new()),
+    }
+}
+
+/// One path of the usual suspects: its name, with the folder that holds it below.
+fn suspect_entry(ui: &mut egui::Ui, path: &Path) -> egui::Response {
+    let full = path.display().to_string();
+    let (name, parent) = split_entry(path);
+    let size = vec2(ui.available_width(), 40.0);
+    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+    if response.hovered() {
+        let fill = palette::of(ui.visuals()).hover;
+        ui.painter().rect_filled(rect, 4.0, fill);
+    }
+    let width = rect.width() - 12.0;
+    let colors = palette::of(ui.visuals());
+    let name = table::elided(ui, &name, width, colors.strong, false);
+    let parent = table::elided(ui, &parent, width, colors.muted, true);
+    ui.painter()
+        .galley(rect.min + vec2(6.0, 4.0), name, colors.strong);
+    ui.painter()
+        .galley(rect.min + vec2(6.0, 22.0), parent, colors.muted);
+    response.on_hover_text(full)
 }
 
 fn push_rows(
@@ -745,6 +914,12 @@ fn clipboard_path(path: &Path) -> String {
     }
 }
 
+/// The paths as plain text, one per line.
+fn list_text(paths: &[PathBuf]) -> String {
+    let lines: Vec<String> = paths.iter().map(|path| clipboard_path(path)).collect();
+    lines.join("\n")
+}
+
 /// How the usual suspects came out: paths listed, shown in the tree and not found.
 struct Listed {
     listed: usize,
@@ -805,11 +980,7 @@ fn status_text(ui: &egui::Ui, status: &str) -> egui::WidgetText {
     let Some((before, free, after)) = split_free(status) else {
         return status.into();
     };
-    let green = if ui.visuals().dark_mode {
-        egui::Color32::from_rgb(110, 205, 130)
-    } else {
-        egui::Color32::from_rgb(30, 130, 70)
-    };
+    let green = palette::of(ui.visuals()).green;
     let text = ui.visuals().text_color();
     let font = egui::TextStyle::Body.resolve(ui.style());
     let mut job = egui::text::LayoutJob::default();
@@ -832,6 +1003,18 @@ fn disk_line(total: u64, free: u64) -> String {
     )
 }
 
+/// Used space that a scan of a whole drive did not see, if it is at least 1 GB and 1% of the used.
+fn unseen_line(total: u64, free: u64, scanned: u64) -> Option<String> {
+    let used = total.saturating_sub(free);
+    let unseen = used.saturating_sub(scanned);
+    (unseen >= (1 << 30).max(used / 100)).then(|| {
+        format!(
+            "{} GB of used space not seen by the scan",
+            format_count(unseen >> 30)
+        )
+    })
+}
+
 fn summary(totals: &Totals) -> String {
     let disk = match totals.disk {
         Some((total, free)) if total > 0 => disk_line(total, free),
@@ -839,9 +1022,9 @@ fn summary(totals: &Totals) -> String {
     };
     let first = totals.suspects.as_ref().map_or(disk, Listed::line);
     format!(
-        "{first}\nScanned: {} in {} files, {:.1} s\nAccess denied: {} · Links not followed: {} · Other errors: {}",
+        "{first}\nScanned: {} in {}, {:.1} s\nAccess denied: {} · Links not followed: {} · Other errors: {}",
         format_size(totals.size),
-        format_count(totals.files),
+        format_files(totals.files),
         totals.seconds,
         format_count(totals.denied),
         format_count(totals.links),
@@ -859,6 +1042,11 @@ fn format_count(count: u64) -> String {
         out.push(digit);
     }
     out
+}
+
+fn format_files(count: u64) -> String {
+    let unit = if count == 1 { "file" } else { "files" };
+    format!("{} {unit}", format_count(count))
 }
 
 fn format_size(bytes: u64) -> String {
@@ -927,6 +1115,26 @@ mod tests {
         assert_eq!(free, "52 GB free (11%)");
         assert_eq!(after, "\nScanned: ");
         assert!(split_free("Disk: size unknown\nScanned: ").is_none());
+    }
+
+    #[test]
+    fn unseen_space_is_shown_only_when_clear() {
+        const GB: u64 = 1 << 30;
+        let line = unseen_line(500 * GB, 100 * GB, 238 * GB);
+        assert_eq!(
+            line.as_deref(),
+            Some("162 GB of used space not seen by the scan")
+        );
+        assert_eq!(unseen_line(500 * GB, 100 * GB, 397 * GB), None);
+        assert_eq!(unseen_line(500 * GB, 100 * GB, 401 * GB), None);
+        assert_eq!(unseen_line(10 * GB, 9 * GB, GB / 2), None);
+    }
+
+    #[test]
+    fn one_file_is_singular() {
+        assert_eq!(format_files(1), "1 file");
+        assert_eq!(format_files(0), "0 files");
+        assert_eq!(format_files(1200), "1,200 files");
     }
 
     #[test]
@@ -1030,6 +1238,68 @@ mod tests {
         let copied = |path: &str| clipboard_path(Path::new(path));
         assert_eq!(copied("/"), "/");
         assert_eq!(copied("/a b/dir/"), "/a b/dir");
+    }
+
+    #[test]
+    fn the_copied_list_has_one_plain_path_per_line() {
+        let root = std::env::temp_dir();
+        let paths = [root.join("a b"), root.join("c")];
+        let lines = [clipboard_path(&paths[0]), clipboard_path(&paths[1])];
+        assert_eq!(list_text(&paths), lines.join("\n"));
+        assert!(!list_text(&paths).contains('"'));
+        assert_eq!(list_text(&[]), "");
+    }
+
+    #[test]
+    fn only_folders_have_a_file_count() {
+        let folder = node("dir", vec![node("file", vec![])]);
+        assert_eq!(files_cell(&folder).as_deref(), Some("1"));
+        assert_eq!(files_cell(&folder.children[0]), None);
+    }
+
+    #[test]
+    fn a_listed_path_splits_into_name_and_parent() {
+        let folder = std::env::temp_dir().join("holder");
+        let (name, parent) = split_entry(&folder.join("item"));
+        assert_eq!(name, "item");
+        assert_eq!(parent, folder.display().to_string());
+
+        let root = if cfg!(windows) { r"C:\" } else { "/" };
+        assert_eq!(split_entry(Path::new(root)), (root.into(), String::new()));
+    }
+
+    #[test]
+    fn the_summary_of_one_file_is_singular() {
+        let totals = Totals {
+            disk: None,
+            suspects: None,
+            size: 5,
+            files: 1,
+            seconds: 0.0,
+            denied: 0,
+            links: 0,
+            errors: 0,
+        };
+        assert!(summary(&totals).contains("Scanned: 5 B in 1 file, 0.0 s\n"));
+    }
+
+    #[test]
+    fn the_theme_follows_the_system_until_chosen() {
+        let ctx = egui::Context::default();
+        palette::apply(&ctx);
+        let chosen = |ctx: &egui::Context| ctx.options(|options| options.theme_preference);
+        assert_eq!(chosen(&ctx), egui::ThemePreference::System);
+
+        for (theme, _) in THEMES {
+            ctx.set_theme(theme);
+            assert_eq!(chosen(&ctx), theme);
+            let background = ctx.style().visuals.panel_fill;
+            match theme {
+                egui::ThemePreference::Light => assert_eq!(background, palette::LIGHT.background),
+                egui::ThemePreference::Dark => assert_eq!(background, palette::DARK.background),
+                egui::ThemePreference::System => {}
+            }
+        }
     }
 
     #[test]

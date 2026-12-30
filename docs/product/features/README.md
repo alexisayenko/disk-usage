@@ -5,7 +5,8 @@ feature.
 
 Features so far: [choose a target](target-choose.md),
 [scan a target](target-scan.md), [browse the tree](tree-browse.md),
-[reveal an item](item-reveal.md), [scan the usual suspects](suspects-scan.md).
+[reveal an item](item-reveal.md), [scan the usual suspects](suspects-scan.md),
+[switch the theme](theme-switch.md), [view About](about-view.md).
 
 Audience: developers and agents working on the codebase. A feature
 spec is the durable home for a capability; tasks

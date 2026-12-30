@@ -12,6 +12,11 @@ has an unsigned Windows build (x64, `disk-usage-0.3.0-windows-x64.zip`). The
 latest macOS build (Apple silicon, tar.gz) is in
 [v0.2.0](https://github.com/alexisayenko/disk-usage/releases/tag/v0.2.0).
 
+## Disclaimer
+
+Provided "as is", without warranty of any kind. The author accepts no liability for any damage or
+data loss. This software was written by AI and may contain errors.
+
 ## Build
 
 On Windows, requires Rust (MSVC toolchain) and the Visual Studio C++ build

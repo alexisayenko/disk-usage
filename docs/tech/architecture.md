@@ -10,6 +10,10 @@ no call for it.
 | --- | --- |
 | `scanner/src/lib.rs` | walks a folder tree, returns a tree of nodes |
 | `app/src/main.rs` | window, toolbar, size tree, drive list |
+| `app/src/table.rs` | column layout, bars, icons of the tree and side list |
+| `app/src/palette.rs` | the dark and light colours |
+| `app/src/style.rs` | text sizes, spacing, window icon |
+| `app/src/about.rs` | the About window |
 | `app/src/browser.rs` | in-app folder picker |
 | `app/src/explorer.rs` | reveal in Explorer or Finder |
 | `app/src/suspects.rs` | the usual suspects list, the one written file |
