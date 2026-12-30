@@ -36,7 +36,9 @@ rationale per rule so future-us can revisit.
 - Text is at least 4.5:1 against its background, and row stripes are barely
   visible; a test in `palette.rs` checks both.
 - Green marks free space only.
-- One filled primary button per window ("Scan"). A second important one ("Scan
+- The title bar has the theme of the window.
+- One filled primary button per window ("Scan"; "Choose this folder" in the
+  folder picker). A second important one ("Scan
   all") has a light tint and an outline in the accent colour. Disabled, it looks
   as any other disabled button.
 - Missing and unreadable items are muted, their folder icon too.
@@ -50,6 +52,7 @@ rationale per rule so future-us can revisit.
 
 - A name is cut at its end, a path in its middle: `C:\…\web-shop\src`. The
   drive and the last folders stay; the tooltip gives the full path.
+- The tooltip of a listed path stands beside the list, not over its entries.
 - Where paths are listed, the name comes first and the holding folder follows,
   small and muted.
 - Table columns are as wide as their content; the name column gets the spare
@@ -62,12 +65,12 @@ rationale per rule so future-us can revisit.
 
 ### Interaction
 
-- Popup dismissal: the "Choose folder" window has a close button; the About
-  window closes with "Close", Esc or a click outside.
+- The "Choose folder", About and Details windows are modal, share one frame and
+  heading style, and close with "Close", Esc or a click outside.
 - The toolbar menu closes after a choice, Esc or a click outside.
 - An error notice has a "Details" button that shows the exact error.
 - Tabs: n/a.
-- Gestures: right-click a name for "Open in Explorer" ("Reveal in Finder" on
+- Gestures: right-click anywhere on a row for "Open in Explorer" ("Reveal in Finder" on
   macOS).
 
 ### Menus
@@ -88,6 +91,7 @@ All menus take their look from `app/src/menu.rs`.
 - Say only what is known, e.g. "couldn't be scanned", not "no access".
 - Sentence case. Contractions are fine: "couldn't".
 - Leave out counts that are zero, and use the singular for one.
+- A share below 0.1% reads "<0.1%"; only zero reads "0.0%".
 - "…", not three dots.
 - Error messages state what failed, e.g. "Cannot scan: ...".
 

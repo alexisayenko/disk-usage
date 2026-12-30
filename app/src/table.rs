@@ -167,8 +167,20 @@ fn line(ui: &egui::Ui, value: &str, color: Color32, small: bool) -> Galley {
 
 /// A path in small text, cut in the middle at `width`.
 pub fn elided_path(ui: &egui::Ui, path: &str, width: f32, color: Color32) -> Galley {
-    let fits = |text: &str| line(ui, text, color, true).size().x <= width;
-    line(ui, &shorten(path, fits), color, true)
+    path_and_note(ui, path, "", width, color, true)
+}
+
+/// A path cut in the middle, so that it and the whole `note` after it fit `width`.
+pub fn path_and_note(
+    ui: &egui::Ui,
+    path: &str,
+    note: &str,
+    width: f32,
+    color: Color32,
+    small: bool,
+) -> Galley {
+    let shown = |path: &str| line(ui, &format!("{path}{note}"), color, small);
+    shown(&shorten(path, |path| shown(path).size().x <= width))
 }
 
 /// Leaves out folders in the middle until `fits`, so that the drive and the last folders stay;
@@ -177,6 +189,8 @@ fn shorten(path: &str, fits: impl Fn(&str) -> bool) -> String {
     if fits(path) {
         return path.to_owned();
     }
+    // A separator at the end is not a folder.
+    let path = path.trim_end_matches(SEPARATOR);
     let parts: Vec<&str> = path.split(SEPARATOR).collect();
     let top = if path.starts_with(r"\\") { 4 } else { 1 };
     for skip in [top, 0] {
@@ -268,6 +282,9 @@ mod tests {
         assert_eq!(within(4), "…emo");
         assert_eq!(within(0), "…");
         assert_eq!(shorten("", |_| false), "…");
+        let ended = format!("{full}{SEPARATOR}");
+        let shown = shorten(&ended, |text| text.chars().count() <= 10);
+        assert_eq!(shown, path(&["C:", "…", "demo"]));
     }
 
     #[cfg(windows)]

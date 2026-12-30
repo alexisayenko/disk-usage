@@ -182,8 +182,8 @@ impl Selection {
 #[derive(Default)]
 struct RowActions {
     toggled: Option<Vec<usize>>,
-    /// The clicked row, and whether it was a right click.
-    clicked: Option<(Vec<usize>, bool)>,
+    /// The clicked row, and the button.
+    clicked: Option<(Vec<usize>, egui::PointerButton)>,
     reveal: Option<PathBuf>,
     add: Option<Vec<usize>>,
     copy: Option<String>,
@@ -499,13 +499,7 @@ impl App {
                 self.restore_target();
             }
         }
-        let colors = palette::of(ui.visuals());
-        let text = egui::RichText::new("Scan")
-            .color(colors.on_primary)
-            .strong();
-        let scan = egui::Button::new(text)
-            .fill(colors.primary)
-            .min_size(vec2(88.0, 0.0));
+        let scan = style::primary_button(ui, "Scan", 88.0);
         if ui
             .add_enabled(idle && self.target.is_absolute(), scan)
             .clicked()
@@ -619,15 +613,15 @@ impl App {
             return format!("Shift-click or {key}-click to select several rows.");
         };
         let size = self.selection.size(tree);
-        let share = |total: u64| size as f64 / total.max(1) as f64 * 100.0;
+        let share = |total: u64| table::percent((size as f64 / total.max(1) as f64) as f32);
         let mut text = format!(
-            "{} selected: {} · {:.1}% of scan",
+            "{} selected: {} · {} of scan",
             format_count(count as u64),
             format_size(size),
             share(tree.size)
         );
         if let Some((total, _)) = self.disk {
-            text.push_str(&format!(" · {:.1}% of disk", share(total)));
+            text.push_str(&format!(" · {} of disk", share(total)));
         }
         text
     }
@@ -682,12 +676,11 @@ impl App {
         actions: &mut RowActions,
     ) {
         let (node, path) = resolve(tree, &row.index);
-        // Allocated before the cells, so that the buttons in the row stay on top.
-        let size = vec2(ui.available_width(), ROW_HEIGHT);
-        let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
-        if response.clicked() {
-            actions.clicked = Some((row.index.clone(), false));
-        }
+        // Added before the cells, so that the buttons in the row stay on top. Its id is that of the
+        // row, so that an open menu does not move to another one.
+        let (_, rect) = ui.allocate_space(vec2(ui.available_width(), ROW_HEIGHT));
+        let id = ui.scope_id().with(("row", &row.index));
+        let mut response = ui.interact(rect, id, egui::Sense::click());
         self.row_background(ui, rect, position, row);
 
         let colors = palette::of(ui.visuals());
@@ -700,7 +693,10 @@ impl App {
         let slot = |left: f32| Rect::from_min_size(pos2(left, rect.top()), vec2(18.0, ROW_HEIGHT));
         if node.is_dir && !node.children.is_empty() {
             let at = slot(indent).intersect(columns.name);
-            self.folder_toggle(ui, at, row, actions);
+            let toggle = self.folder_toggle(ui, at, row, actions);
+            if toggle.secondary_clicked() {
+                response |= toggle;
+            }
         }
         if indent + 36.0 < columns.name.right() {
             // What a missing path was is not known; most listed paths are folders.
@@ -709,18 +705,22 @@ impl App {
 
         let area = Rect::from_min_max(pos2(indent + 40.0, rect.top()), columns.name.right_bottom());
         if area.is_positive() {
-            let label = if row.index.len() == 1 && tree.name == SUSPECTS {
+            response |= if row.index.len() == 1 && tree.name == SUSPECTS {
                 listed_name(ui, area, &path, row, note(node), color)
+            } else if row.index.is_empty() && path.is_absolute() {
+                root_name(ui, area, &path, note(node), color)
             } else {
                 item_name(ui, area, node, row, color)
             };
-            if label.clicked() || label.secondary_clicked() {
-                actions.clicked = Some((row.index.clone(), label.secondary_clicked()));
+        }
+        for button in [egui::PointerButton::Primary, egui::PointerButton::Secondary] {
+            if response.clicked_by(button) {
+                actions.clicked = Some((row.index.clone(), button));
             }
-            // The root of the usual suspects is not a path.
-            if path.is_absolute() {
-                label.context_menu(|ui| name_menu(ui, &path, row, actions));
-            }
+        }
+        // The root of the usual suspects is not a path.
+        if path.is_absolute() {
+            response.context_menu(|ui| row_menu(ui, &path, row, actions));
         }
 
         let right = Align2::RIGHT_CENTER;
@@ -749,7 +749,13 @@ impl App {
     }
 
     /// The arrow that opens and closes a folder.
-    fn folder_toggle(&self, ui: &mut egui::Ui, at: Rect, row: &Row, actions: &mut RowActions) {
+    fn folder_toggle(
+        &self,
+        ui: &mut egui::Ui,
+        at: Rect,
+        row: &Row,
+        actions: &mut RowActions,
+    ) -> egui::Response {
         let id = ui.scope_id().with(("toggle", &row.index));
         let toggle = ui.interact(at, id, egui::Sense::click());
         let icon = if self.expanded.contains(&row.index) {
@@ -767,12 +773,14 @@ impl App {
         if toggle.clicked() {
             actions.toggled = Some(row.index.clone());
         }
+        toggle
     }
 
     /// Carries out what the rows asked for, once they are no longer borrowed.
     fn apply(&mut self, ui: &egui::Ui, actions: RowActions) {
-        if let Some((index, secondary)) = actions.clicked {
-            let modifiers = ui.input(|i| i.modifiers);
+        if let Some((index, button)) = actions.clicked {
+            let modifiers = ui.input(|i| click_modifiers(i, button));
+            let secondary = button == egui::PointerButton::Secondary;
             // A right click on a selected row keeps the selection for the menu.
             if !(secondary && self.selection.picked.contains(&index)) {
                 let toggle = modifiers.command || modifiers.ctrl;
@@ -807,6 +815,22 @@ impl App {
     }
 }
 
+/// The keys held during a click with `button` in this frame. The keys at the end of the frame can
+/// differ, as a fast click and the release of its key can fall into one frame.
+fn click_modifiers(input: &egui::InputState, button: egui::PointerButton) -> egui::Modifiers {
+    let released = input.events.iter().rev().find_map(|event| match event {
+        egui::Event::PointerButton {
+            button: released,
+            pressed: false,
+            modifiers,
+            ..
+        } if *released == button => Some(*modifiers),
+        _ => None,
+    });
+    // A click from the keyboard has no such event.
+    released.unwrap_or(input.modifiers)
+}
+
 /// The name of a row, cut at the end if it is too long.
 fn item_name(
     ui: &mut egui::Ui,
@@ -828,6 +852,23 @@ fn item_name(
     ui.new_child(builder).add(label)
 }
 
+/// The path of the scanned drive or folder, cut in the middle so that its last folder stays.
+fn root_name(
+    ui: &mut egui::Ui,
+    area: Rect,
+    path: &Path,
+    note: &str,
+    color: egui::Color32,
+) -> egui::Response {
+    let full = path.display().to_string();
+    let galley = table::path_and_note(ui, &full, note, area.width(), color, false);
+    let at = Align2::LEFT_CENTER.align_size_within_rect(galley.size(), area);
+    ui.painter().galley(at.min, galley, color);
+    let response = ui.interact(at, ui.scope_id().with("root"), egui::Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &full));
+    response.on_hover_text(full)
+}
+
 /// The name of a listed path, then its folder, as many of them have the same start.
 fn listed_name(
     ui: &mut egui::Ui,
@@ -847,8 +888,8 @@ fn listed_name(
     response.on_hover_text(full)
 }
 
-/// The context menu of a name in the tree.
-fn name_menu(ui: &mut egui::Ui, path: &Path, row: &Row, actions: &mut RowActions) {
+/// The context menu of a row in the tree.
+fn row_menu(ui: &mut egui::Ui, path: &Path, row: &Row, actions: &mut RowActions) {
     menu::begin(ui, 190.0);
     if menu::item(ui, explorer::LABEL).clicked() {
         actions.reveal = Some(path.to_path_buf());
@@ -897,7 +938,6 @@ impl App {
             .default_size(230.0)
             .size_range(sidebar::MIN_WIDTH..=360.0)
             .show(ui, |ui| self.suspects_panel(ui));
-        let corner = ui.available_rect_before_wrap().min;
         let content = egui::Frame::central_panel(&ctx.global_style()).inner_margin(8);
         egui::CentralPanel::default().frame(content).show(ui, |ui| {
             if self.tree.is_some() {
@@ -916,7 +956,7 @@ impl App {
         });
         if let Some((browser, picking)) = &mut self.browser {
             let picking = *picking;
-            match browser.show(ctx, corner) {
+            match browser.show(ctx) {
                 Outcome::Open => {}
                 Outcome::Closed => self.browser = None,
                 Outcome::Picked(dir) => {
@@ -1140,10 +1180,16 @@ fn disk_line(total: u64, free: u64) -> String {
     let used_gb = used >> 30;
     let total_gb = total >> 30;
     let used_percent = (used as f64 / total as f64 * 100.0).round() as u64;
+    let percent =
+        |part: u64, rounded: u64| match table::percent((part as f64 / total as f64) as f32) {
+            tiny if tiny.starts_with('<') => tiny,
+            _ => format!("{rounded}%"),
+        };
     format!(
-        "Disk Usage: {used_gb} GB ({used_percent}%) out of {total_gb}{TOTAL}{} GB free ({}%)",
+        "Disk Usage: {used_gb} GB ({}) out of {total_gb}{TOTAL}{} GB free ({})",
+        percent(used, used_percent),
         total_gb - used_gb,
-        100 - used_percent
+        percent(total - used, 100 - used_percent)
     )
 }
 

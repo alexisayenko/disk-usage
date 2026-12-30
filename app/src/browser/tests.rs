@@ -17,25 +17,50 @@ impl Picker {
             screen: Screen::new(),
             outcome: Outcome::Open,
         };
+        picker.frames();
+        picker
+    }
+
+    fn frames(&mut self) {
+        let browser = &mut self.browser;
         for _ in 0..3 {
-            let browser = &mut picker.browser;
-            picker.screen.frame(Vec::new(), &mut |ui| {
-                browser.show(ui.ctx(), egui::Pos2::ZERO);
+            self.screen.frame(Vec::new(), &mut |ui| {
+                browser.show(ui.ctx());
             });
         }
-        picker
     }
 
     fn click_at(&mut self, pos: egui::Pos2) {
         let (browser, outcome) = (&mut self.browser, &mut self.outcome);
         *outcome = Outcome::Open;
-        self.screen
-            .click(pos, PointerButton::Primary, &mut |ui| match browser
-                .show(ui.ctx(), egui::Pos2::ZERO)
-            {
+        self.screen.click(pos, PointerButton::Primary, &mut |ui| {
+            match browser.show(ui.ctx()) {
                 Outcome::Open => {}
                 other => *outcome = other,
-            });
+            }
+            details::show(ui.ctx());
+        });
+    }
+
+    fn escape(&mut self) {
+        let event = egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Default::default(),
+        };
+        let (browser, outcome) = (&mut self.browser, &mut self.outcome);
+        self.screen.frame(vec![event], &mut |ui| {
+            *outcome = browser.show(ui.ctx());
+            details::show(ui.ctx());
+        });
+    }
+
+    fn area(&self) -> egui::Rect {
+        let id = egui::Id::unique("Choose folder");
+        let area = self.screen.ctx.memory(|memory| memory.area_rect(id));
+        area.unwrap()
     }
 
     fn click(&mut self, text: &str) {
@@ -94,12 +119,64 @@ fn a_root_has_no_way_up() {
 }
 
 #[test]
-fn the_cross_closes_without_a_choice() {
+fn close_esc_and_a_click_outside_leave_without_a_choice() {
     let tmp = tempfile::tempdir().unwrap();
     let mut picker = Picker::new(tmp.path().to_path_buf());
-    let id = egui::Id::unique("Choose folder");
-    let window = picker.screen.ctx.memory(|memory| memory.area_rect(id));
-    let title = picker.screen.at("Choose folder").center().y;
-    picker.click_at(pos2(window.unwrap().right() - 16.0, title));
+    picker.click("Choose folder");
+    assert!(matches!(picker.outcome, Outcome::Open));
+    picker.click("Close");
     assert!(matches!(picker.outcome, Outcome::Closed));
+    picker.click_at(pos2(5.0, 5.0));
+    assert!(matches!(picker.outcome, Outcome::Closed));
+    picker.outcome = Outcome::Open;
+    picker.escape();
+    assert!(matches!(picker.outcome, Outcome::Closed));
+}
+
+#[test]
+fn esc_closes_the_details_before_the_picker() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut picker = Picker::new(tmp.path().join("missing"));
+    picker.click("Details");
+    assert!(details::is_open(&picker.screen.ctx));
+    picker.escape();
+    assert!(!details::is_open(&picker.screen.ctx));
+    assert!(matches!(picker.outcome, Outcome::Open));
+}
+
+#[test]
+fn an_empty_folder_says_so_but_an_unreadable_one_does_not() {
+    let tmp = tempfile::tempdir().unwrap();
+    fs::write(tmp.path().join("file"), "x").unwrap();
+    let picker = Picker::new(tmp.path().to_path_buf());
+    assert!(picker.screen.shows(EMPTY));
+    let picker = Picker::new(tmp.path().join("missing"));
+    assert!(!picker.screen.shows(EMPTY));
+    fs::create_dir(tmp.path().join("inner")).unwrap();
+    let picker = Picker::new(tmp.path().to_path_buf());
+    assert!(!picker.screen.shows(EMPTY));
+}
+
+#[test]
+fn it_keeps_its_size_and_fits_the_smallest_window() {
+    let tmp = tempfile::tempdir().unwrap();
+    let many = tmp.path().join("many");
+    for i in 0..40 {
+        fs::create_dir_all(many.join(format!("folder {i:02}"))).unwrap();
+    }
+    let mut picker = Picker::new(tmp.path().to_path_buf());
+    let size = picker.area().size();
+    picker.click("many");
+    assert_eq!(picker.area().size(), size);
+    picker.click("folder 00");
+    assert!(picker.screen.shows(EMPTY));
+    assert_eq!(picker.area().size(), size);
+
+    picker.screen.size = egui::vec2(880.0, 420.0);
+    picker.frames();
+    picker.click("Up");
+    picker.click("folder 01");
+    let screen = egui::Rect::from_min_size(pos2(0.0, 0.0), picker.screen.size);
+    assert!(screen.contains_rect(picker.area()), "{:?}", picker.area());
+    assert!(screen.contains_rect(picker.screen.at("Choose this folder")));
 }

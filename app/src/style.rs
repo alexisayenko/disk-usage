@@ -2,6 +2,8 @@
 
 use eframe::egui::{self, scroll_area, FontFamily, FontId, TextStyle};
 
+use crate::palette;
+
 pub fn apply(ctx: &egui::Context) {
     ctx.all_styles_mut(|style| {
         for (text, size) in [
@@ -23,13 +25,22 @@ pub fn apply(ctx: &egui::Context) {
         style.animation_time = 1.0 / 12.0;
     });
     ctx.options_mut(|options| {
-        // The title bar follows the system, whatever the theme of the window.
-        options.sync_window_theme = false;
+        // The title bar has the theme of the window.
+        options.sync_window_theme = true;
         // Cmd+Q is the way to quit on macOS; elsewhere Ctrl+Q would end a scan by accident.
         if !cfg!(target_os = "macos") {
             options.quit_shortcuts.clear();
         }
     });
+}
+
+/// The filled button for the main action of a window.
+pub fn primary_button(ui: &egui::Ui, text: &str, width: f32) -> egui::Button<'static> {
+    let colors = palette::of(ui.visuals());
+    let text = egui::RichText::new(text).color(colors.on_primary).strong();
+    egui::Button::new(text)
+        .fill(colors.primary)
+        .min_size(egui::vec2(width, 0.0))
 }
 
 /// A vertical scroll area whose contents can also be dragged with the mouse.

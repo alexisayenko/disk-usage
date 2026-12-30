@@ -33,6 +33,8 @@ const COPIED_TIME: f64 = 2.0;
 const ENTRY_HEIGHT: f32 = 40.0;
 const PADDING: f32 = 6.0;
 const CROSS: f32 = 18.0;
+/// From the contents of the panel, over its margin, to a tooltip beside it.
+const TOOLTIP_GAP: f32 = 16.0;
 
 /// What the latest scan that reached a listed path said about it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -182,6 +184,7 @@ impl App {
     fn entries(&mut self, ui: &mut egui::Ui) {
         let mut jump = None;
         let mut removed = None;
+        let edge = ui.max_rect().right();
         crate::style::scroll_area()
             .auto_shrink(false)
             .show(ui, |ui| {
@@ -189,6 +192,7 @@ impl App {
                 let found = |path: &Path| self.found.get(path).copied();
                 for path in in_order(&self.suspects, found) {
                     let (row, cross) = entry(ui, path, found(path));
+                    path_tooltip(&row, edge, path);
                     if row.clicked() {
                         jump = Some(path.clone());
                     }
@@ -384,10 +388,25 @@ fn entry(ui: &mut egui::Ui, path: &Path, found: Option<Found>) -> (egui::Respons
     let at = pos2(inner.left(), rect.min.y + 22.0);
     ui.painter().galley(at, parent, colors.muted);
 
-    (
-        row.on_hover_text(path.display().to_string()),
-        cross.on_hover_text(info),
-    )
+    (row, cross.on_hover_text(info))
+}
+
+/// The full path of an entry, beside the panel that ends at `edge`, so that no other entry is
+/// covered.
+fn path_tooltip(row: &egui::Response, edge: f32, path: &Path) {
+    let anchor = row.rect.with_max_x(edge);
+    let style = row.ctx.global_style();
+    let frame = egui::Frame::popup(&style).total_margin().sum().x;
+    let room = row.ctx.content_rect().right() - edge - TOOLTIP_GAP - frame;
+    let mut tooltip = egui::Tooltip::for_enabled(row)
+        .gap(TOOLTIP_GAP)
+        .width(room.min(style.spacing.tooltip_width));
+    tooltip.popup = tooltip
+        .popup
+        .anchor(anchor)
+        .align(egui::RectAlign::RIGHT_START)
+        .align_alternatives(&[]);
+    tooltip.show(|ui| ui.label(path.display().to_string()));
 }
 
 /// The second most important button: outlined and tinted, where "Scan" is filled. While disabled

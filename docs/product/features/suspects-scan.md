@@ -4,14 +4,14 @@ The user can keep a list of places to check and scan only those.
 
 - "+" in the "Usual suspects" panel on the left opens the
   [folder picker](../../ui-ux/screens/folder-picker.md) to add a folder.
-- Right-click a name in the tree, then "Add to usual suspects", to add a folder
+- Right-click a row in the tree, then "Add to usual suspects", to add a folder
   or file. On a row that is part of a multiple selection, all selected rows are
   added.
 - A path that is already listed is not added again; the panel says "Already in
   the list." On Windows, upper and lower case do not matter.
 - The panel lists each path as its name and size, with the holding folder below.
   A long folder path is cut in the middle, so that its last parts stay visible;
-  the tooltip gives the full path.
+  the tooltip gives the full path, beside the panel so that no entry is covered.
 - The size is what the latest scan that reached the path found: a scan of the
   usual suspects, or of a drive or folder that holds it. It is kept in memory
   until the app closes, never saved. "–" means not known, or that it cannot be
@@ -61,3 +61,4 @@ Concepts: [scan target](../concepts/scan-target.md),
 - [task-0015](../../tasks/task-0015.md) — panel layout and "Copy list".
 - [task-0020](../../tasks/task-0020.md) — sizes, jump to the tree, "+" and "×".
 - [task-0021](../../tasks/task-0021.md) — names first, missing paths, path field.
+- [task-0024](../../tasks/task-0024.md) — place of the tooltip.

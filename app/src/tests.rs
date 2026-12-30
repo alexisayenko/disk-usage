@@ -59,6 +59,12 @@ fn disk_line_has_no_decimals_and_adds_up() {
     assert_eq!(free, "52 GB free (11%)");
     assert_eq!(after, "\nScanned: ");
     assert!(split_free("Disk: size unknown\nScanned: ").is_none());
+
+    const GB: u64 = 1 << 30;
+    let line = disk_line(2000 * GB, 2000 * GB - 1);
+    assert!(line.starts_with("Disk Usage: 0 GB (<0.1%) out of "));
+    assert!(disk_line(2000 * GB, 1).ends_with(" 1 GB free (<0.1%)"));
+    assert!(disk_line(2000 * GB, 0).ends_with(" 0 GB free (0%)"));
 }
 
 #[test]
@@ -312,6 +318,38 @@ fn the_theme_follows_the_system_until_chosen() {
 }
 
 #[test]
+fn the_title_bar_gets_the_theme_of_the_window() {
+    use egui::SystemTheme::{Dark, Light, SystemDefault};
+    let mut window = Window::new();
+    let choose = |window: &mut Window, theme| {
+        window.screen.ctx.set_theme(theme);
+        window.frame(Vec::new());
+        std::mem::take(&mut window.screen.title_bar)
+    };
+    window.screen.system_theme = Some(egui::Theme::Light);
+    window.frames();
+    assert_eq!(choose(&mut window, egui::ThemePreference::Dark), [Dark]);
+    assert_eq!(choose(&mut window, egui::ThemePreference::Dark), []);
+    assert_eq!(choose(&mut window, egui::ThemePreference::Light), [Light]);
+
+    // Now the system decides, for the window as for its title bar.
+    assert_eq!(
+        choose(&mut window, egui::ThemePreference::System),
+        [SystemDefault]
+    );
+    for (system, background) in [
+        (egui::Theme::Dark, palette::DARK.background),
+        (egui::Theme::Light, palette::LIGHT.background),
+    ] {
+        window.screen.system_theme = Some(system);
+        window.frame(Vec::new());
+        assert_eq!(window.screen.title_bar, [], "still left to the system");
+        let shown = window.screen.ctx.global_style().visuals.panel_fill;
+        assert_eq!(shown, background);
+    }
+}
+
+#[test]
 fn counts_have_thousands_separators() {
     assert_eq!(format_count(0), "0");
     assert_eq!(format_count(999), "999");
@@ -325,6 +363,9 @@ pub struct Screen {
     pub ctx: egui::Context,
     pub size: egui::Vec2,
     pub copied: Vec<String>,
+    pub system_theme: Option<egui::Theme>,
+    /// The themes that the last frame asked for the title bar.
+    title_bar: Vec<egui::SystemTheme>,
     modifiers: Modifiers,
     time: f64,
     texts: Vec<(String, Rect)>,
@@ -339,6 +380,8 @@ impl Screen {
             ctx,
             size: vec2(1000.0, 700.0),
             copied: Vec::new(),
+            system_theme: None,
+            title_bar: Vec::new(),
             modifiers: Modifiers::NONE,
             time: 0.0,
             texts: Vec::new(),
@@ -352,11 +395,19 @@ impl Screen {
         let input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
             time: Some(self.time),
+            system_theme: self.system_theme,
             events: all,
             ..Default::default()
         };
         let mut output = self.ctx.run_ui(input, |ui| draw(ui));
         output.textures_delta.clear();
+        let commands = output.viewport_output.values().flat_map(|v| &v.commands);
+        self.title_bar = commands
+            .filter_map(|command| match command {
+                egui::ViewportCommand::SetTheme(theme) => Some(*theme),
+                _ => None,
+            })
+            .collect();
         for command in output.platform_output.commands {
             match command {
                 egui::OutputCommand::CopyText(text) => self.copied.push(text),
@@ -374,6 +425,14 @@ impl Screen {
                 _ => None,
             })
             .collect();
+    }
+
+    /// Rests the pointer at `pos` until a tooltip shows.
+    pub fn hover(&mut self, pos: Pos2, draw: &mut dyn FnMut(&mut egui::Ui)) {
+        self.frame(vec![Event::PointerMoved(pos)], draw);
+        for _ in 0..10 {
+            self.frame(Vec::new(), draw);
+        }
     }
 
     pub fn click(&mut self, pos: Pos2, button: PointerButton, draw: &mut dyn FnMut(&mut egui::Ui)) {
@@ -836,6 +895,142 @@ fn clicks_select_one_a_range_or_single_rows() {
 }
 
 #[test]
+fn a_tiny_share_of_the_selection_is_not_shown_as_zero() {
+    let mut tree = sample();
+    tree.size = 100_000_000;
+    let mut window = Window::showing(tree);
+    window.app.disk = Some((1 << 40, 0));
+    window.frames();
+    window.click("docs");
+    window.click_with(Modifiers::SHIFT, "c.txt");
+    let summary = "2 selected: 4.0 KB · <0.1% of scan · <0.1% of disk";
+    assert!(
+        window.screen.shows(summary),
+        "{}",
+        window.app.selection_summary()
+    );
+
+    let tree = window.app.tree.as_mut().unwrap();
+    (tree.children[0].size, tree.children[1].size) = (0, 0);
+    window.frames();
+    let summary = "2 selected: 0 B · 0.0% of scan · 0.0% of disk";
+    assert!(window.screen.shows(summary));
+}
+
+#[test]
+fn a_click_counts_the_keys_held_during_it() {
+    let mut window = Window::showing(sample());
+    // Key down, press, release and key up, all in one frame.
+    let fast = |window: &mut Window, modifiers, text: &str| {
+        let pos = window.screen.at(text).center();
+        let button = |pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers,
+        };
+        window.frame(vec![Event::PointerMoved(pos)]);
+        window.frame(vec![
+            Event::ModifiersChanged(modifiers),
+            button(true),
+            button(false),
+            Event::ModifiersChanged(Modifiers::NONE),
+        ]);
+        window.frames();
+    };
+    window.click("docs");
+    fast(&mut window, Modifiers::SHIFT, "c.txt");
+    assert_eq!(window.picked(), [vec![0], vec![1]]);
+    let toggle = Modifiers::CTRL | Modifiers::COMMAND;
+    fast(&mut window, toggle, "docs");
+    assert_eq!(window.picked(), [vec![1]]);
+    fast(&mut window, Modifiers::NONE, "docs");
+    assert_eq!(window.picked(), [vec![0]]);
+}
+
+#[test]
+fn a_right_click_anywhere_on_a_row_opens_its_menu() {
+    let mut window = Window::showing(sample());
+    let y = window.screen.at("docs").center().y;
+    let spots = [
+        window.screen.at("⏵").center().x,
+        window.screen.at("docs").left() - 12.0,
+        window.screen.at("Size").left() - 100.0,
+        window.screen.at("75.0%").left() - 30.0,
+        window.screen.at("Files").center().x,
+    ];
+    for x in spots {
+        window.click("c.txt");
+        window.click_at(pos2(x, y), PointerButton::Secondary);
+        assert_eq!(window.picked(), [vec![0]], "{x}");
+        assert!(window.screen.shows("Copy full path"), "{x}");
+        assert!(!window.screen.shows("a.txt"), "the folder stays closed");
+        window.press(Key::Escape);
+        assert!(!window.screen.shows("Copy full path"));
+    }
+
+    window.click_with(Modifiers::SHIFT, "c.txt");
+    window.click_at(pos2(spots[4], y), PointerButton::Secondary);
+    assert_eq!(window.picked(), [vec![0], vec![1]]);
+    assert!(window.screen.shows("Copy full path"));
+}
+
+#[test]
+fn the_title_row_of_the_usual_suspects_has_no_menu() {
+    let mut tree = sample();
+    tree.name = SUSPECTS.into();
+    let mut window = Window::showing(tree);
+    // After the heading of the panel.
+    let title = window.screen.places(SUSPECTS)[1];
+    for x in [title.center().x, window.screen.at("Files").center().x] {
+        window.click_at(pos2(x, title.center().y), PointerButton::Secondary);
+        assert_eq!(window.picked(), [Vec::<usize>::new()]);
+        assert!(!window.screen.shows("Copy full path"));
+    }
+}
+
+#[test]
+fn a_long_root_path_keeps_its_last_folder() {
+    let mut tree = sample();
+    let root = std::env::temp_dir()
+        .join("a-long-folder-name".repeat(8))
+        .join("last");
+    let full = root.display().to_string();
+    tree.name = root.into();
+    tree.denied = true;
+    let mut window = Window::showing(tree);
+    assert!(!window.screen.mentions(&full));
+    let end = format!("…{}last (access denied)", std::path::MAIN_SEPARATOR);
+    let shown = window.screen.texts.iter();
+    let (_, at) = shown
+        .clone()
+        .find(|(text, _)| text.ends_with(&end))
+        .unwrap();
+    let at = *at;
+    assert!(at.right() < window.screen.at("100.0%").left());
+
+    let app = &mut window.app;
+    window.screen.hover(at.center(), &mut |ui| app.show(ui));
+    assert!(window.screen.shows(&full), "the tooltip");
+}
+
+#[test]
+fn the_path_of_an_entry_shows_beside_the_panel() {
+    let mut window = Window::new();
+    let paths = ["one", "two"].map(|name| window.tmp.path().join(name));
+    let ctx = window.screen.ctx.clone();
+    window.app.add_suspects(&ctx, &paths);
+    window.frames();
+    let entry = window.screen.at("one");
+    let app = &mut window.app;
+    window.screen.hover(entry.center(), &mut |ui| app.show(ui));
+    let tooltip = window.screen.at(&paths[0].display().to_string());
+    // The panel is 230 wide at first.
+    assert!(tooltip.left() > 230.0, "{tooltip:?}");
+    assert!((tooltip.top() - entry.top()).abs() < ROW_HEIGHT);
+}
+
+#[test]
 fn the_keyboard_walks_the_tree() {
     let mut window = Window::showing(sample());
     for key in [Key::ArrowDown, Key::ArrowDown, Key::ArrowRight] {
@@ -930,7 +1125,7 @@ fn the_menu_asks_to_reveal_the_path_of_its_row() {
     let mut actions = RowActions::default();
     // Drawn on its own, so that nothing carries the request out.
     let mut draw = |ui: &mut egui::Ui| {
-        egui::CentralPanel::default().show(ui, |ui| name_menu(ui, &path, &row, &mut actions));
+        egui::CentralPanel::default().show(ui, |ui| row_menu(ui, &path, &row, &mut actions));
     };
     screen.frame(Vec::new(), &mut draw);
     let label = screen.at(explorer::LABEL).center();

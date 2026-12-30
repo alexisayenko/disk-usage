@@ -4,7 +4,8 @@ The user can pick the drive or folder to scan.
 
 - Pick from "Drives", type a path, or use "Choose folder…".
 - The picker shows the current path, "Up", "Choose this folder" and the
-  subfolders; picking a folder does not start a scan.
+  subfolders, or says "No subfolders here."; picking a folder does not start a
+  scan. "Close", Esc or a click outside leaves the target as it was.
 - The choice is locked while a scan runs.
 
 Concept: [scan target](../concepts/scan-target.md). Screens:
@@ -15,3 +16,4 @@ Concept: [scan target](../concepts/scan-target.md). Screens:
 ## Related tasks
 
 - [task-0001](../../tasks/task-0001.md) — drive list on macOS.
+- [task-0024](../../tasks/task-0024.md) — look of the picker.
