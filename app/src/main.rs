@@ -170,7 +170,7 @@ impl Selection {
         // The set is ordered, so everything inside a folder follows the folder.
         for index in &self.picked {
             if !folder.is_some_and(|folder| index.starts_with(folder)) {
-                size += resolve(tree, index).0.size;
+                size += node_at(tree, index).size;
                 folder = Some(index);
             }
         }
@@ -326,7 +326,10 @@ impl App {
             let _ = sender.send(capture::run(|| work(&worker_progress)));
             ctx.request_repaint();
         });
-        self.tree = None;
+        if let Some(tree) = self.tree.take() {
+            // If no thread can start, the tree is freed here.
+            let _ = drop_in_background(tree);
+        }
         self.rows.clear();
         self.expanded.clear();
         self.selection = Selection::default();
@@ -1062,6 +1065,18 @@ fn note(node: &Node) -> &'static str {
         Some(_) => " (cannot be read)",
         None => "",
     }
+}
+
+/// Frees a tree away from the window, as a large one takes a while. Nodes are freed as deep as the
+/// folders go, so the thread needs more than the default stack.
+fn drop_in_background(tree: Node) -> io::Result<std::thread::JoinHandle<()>> {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(move || drop(tree))
+}
+
+fn node_at<'a>(root: &'a Node, index: &[usize]) -> &'a Node {
+    index.iter().fold(root, |node, &i| &node.children[i])
 }
 
 fn resolve<'a>(root: &'a Node, index: &[usize]) -> (&'a Node, PathBuf) {

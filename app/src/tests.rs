@@ -1271,3 +1271,9 @@ fn a_list_that_cannot_be_read_is_reported_and_kept() {
     assert!(window.app.suspects.is_empty());
     assert_eq!(fs::read_to_string(&file).unwrap(), "not a full path\n");
 }
+
+#[test]
+fn a_very_deep_tree_is_freed() {
+    let deep = (0..16_000).fold(node("a", vec![]), |inner, _| node("a", vec![inner]));
+    drop_in_background(deep).unwrap().join().unwrap();
+}
