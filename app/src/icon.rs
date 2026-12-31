@@ -2,8 +2,10 @@
 
 use eframe::egui::IconData;
 
-/// Width and height of the drawing, in its own units.
-const VIEW: i64 = 128;
+/// Left, top and side of the square that the icon shows, in units of the drawing.
+const LEFT: i64 = 24;
+const TOP: i64 = 27;
+const VIEW: i64 = 80;
 
 /// Samples along each side of a pixel.
 const SAMPLES: i64 = 8;
@@ -26,7 +28,6 @@ const fn rounded(x: i64, y: i64, w: i64, h: i64, r: i64) -> Rounded {
     Rounded { x, y, w, h, r }
 }
 
-const TILE: Rounded = rounded(0, 0, VIEW, VIEW, 28);
 const FOLDER: Rounded = rounded(24, 42, 80, 58, 8);
 /// Only the part left of the slope, which runs from (52, 32) to (62, 42), is drawn.
 const TAB: Rounded = rounded(24, 32, 56, 28, 8);
@@ -51,9 +52,7 @@ impl Rounded {
 
 fn colour(x: i64, y: i64, unit: i64) -> Option<[u8; 3]> {
     let inside = |shape: &Rounded| shape.contains(x, y, unit);
-    if !inside(&TILE) {
-        None
-    } else if inside(&USED) {
+    if inside(&USED) {
         Some(WHITE)
     } else if inside(&FREE) {
         Some(GREEN)
@@ -62,7 +61,7 @@ fn colour(x: i64, y: i64, unit: i64) -> Option<[u8; 3]> {
     } else if inside(&FOLDER) || (inside(&TAB) && x - y <= TAB_SLOPE * unit) {
         Some(BLUE)
     } else {
-        Some(NAVY)
+        None
     }
 }
 
@@ -77,8 +76,8 @@ pub fn draw(size: u32) -> IconData {
             let mut sum = [0; 3];
             let mut hits = 0;
             for sample in 0..SAMPLES * SAMPLES {
-                let x = centre(column, sample % SAMPLES);
-                let y = centre(row, sample / SAMPLES);
+                let x = LEFT * unit + centre(column, sample % SAMPLES);
+                let y = TOP * unit + centre(row, sample / SAMPLES);
                 if let Some(colour) = colour(x, y, unit) {
                     hits += 1;
                     for (sum, part) in sum.iter_mut().zip(colour) {

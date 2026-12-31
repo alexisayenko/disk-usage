@@ -1,8 +1,8 @@
 # Brand
 
 - **Name:** "Disk Usage", decided on 2026-12-30. The package is `disk-usage`.
-- **Mark:** [`mark.svg`](mark.svg), a blue folder on a navy tile. The capsule on
-  the folder is white for used space and green for free space.
+- **Mark:** [`mark.svg`](mark.svg), a blue folder with no background. The capsule
+  on the folder is white for used space and green for free space.
 - **Colors and fonts in the app:** see the
   [style guide](../ui-ux/style-guide.md).
 - **Not decided:** a brand typeface and a wordmark.

@@ -101,27 +101,28 @@ fn matches_the_source_drawing() {
         );
         assert!(SVG.contains(&rect), "{rect}");
     }
-    assert!(SVG.contains(r##"<rect width="128" height="128" rx="28" fill="#22304a"/>"##));
+    let view = format!(r#"viewBox="{LEFT} {TOP} {VIEW} {VIEW}""#);
+    assert!(SVG.contains(&view), "{view}");
     assert!(SVG.contains(
         "M24 40a8 8 0 0 1 8-8h20l10 10h34a8 8 0 0 1 8 8v42a8 8 0 0 1-8 8H32a8 8 0 0 1-8-8Z"
     ));
-    let icon = draw(128);
+    let icon = draw(VIEW as u32);
+    let at = |x, y| pixel(&icon, x - LEFT as u32, y - TOP as u32);
     let solid = |[r, g, b]: [u8; 3]| [r, g, b, 255];
     for (x, y, colour) in [
-        (64, 10, NAVY),
         (30, 34, BLUE),
         (55, 38, BLUE),
-        (60, 37, NAVY),
-        (90, 40, NAVY),
         (90, 46, BLUE),
         (34, 72, NAVY),
         (55, 72, WHITE),
         (75, 72, NAVY),
         (84, 72, GREEN),
         (64, 95, BLUE),
-        (64, 110, NAVY),
     ] {
-        assert_eq!(pixel(&icon, x, y), solid(colour), "{x}, {y}");
+        assert_eq!(at(x, y), solid(colour), "{x}, {y}");
+    }
+    for (x, y) in [(64, 29), (60, 37), (90, 40), (64, 103)] {
+        assert_eq!(at(x, y)[3], 0, "{x}, {y}");
     }
 }
 
