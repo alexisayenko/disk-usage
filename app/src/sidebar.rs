@@ -19,7 +19,7 @@ use crate::{App, Picking, SUSPECTS};
 pub const MIN_WIDTH: f32 = 220.0;
 
 const HELP: &str = "Folders and files you check first when space runs out. Add one with + or by \
-    right-clicking a name in the tree. \"Scan all\" scans only these. Click one to find it in the \
+    right-clicking a row in the tree. \"Scan all\" scans only these. Click one to find it in the \
     tree.";
 const EMPTY: &str = "Press + to add a folder.";
 const LISTED: &str = "Already in the list.";

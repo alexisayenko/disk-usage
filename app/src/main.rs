@@ -211,7 +211,7 @@ struct App {
     reveal_selected: bool,
     scroll: (f32, f32),
     rows: Vec<Row>,
-    /// A message, or after a scan the three lines of `summary`.
+    /// A message, or after a scan the lines of `summary`.
     status: String,
     /// The used space of a scanned drive that the scan did not see.
     unseen: Option<String>,
