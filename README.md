@@ -22,8 +22,19 @@ The folders in the pictures are made up.
 
 ## Download and run
 
-There is no installer. Unpack the archive and start the program. The builds
-are not signed, so Windows or macOS may show a warning.
+There is no installer. Unpack the archive and start the program.
+
+The builds are not signed and few people have downloaded them yet, so your system
+may warn about them or block them:
+
+- **Windows SmartScreen** ("Windows protected your PC"): if you downloaded the
+  file from the release page below, click "More info", then "Run anyway".
+- **Antivirus programs** may remove the program because it is rarely seen.
+  Symantec calls this `WS.Reputation.1`. It is a rating of how known a file is,
+  not a virus found in it.
+- **macOS** may refuse to open the program.
+
+If you do not want to run an unsigned file, [build the app yourself](#build).
 
 | System | Latest build |
 | --- | --- |
