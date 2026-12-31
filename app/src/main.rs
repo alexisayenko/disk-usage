@@ -7,6 +7,7 @@ mod about;
 mod browser;
 mod capture;
 mod details;
+mod drives;
 mod explorer;
 mod format;
 mod icon;
@@ -71,33 +72,11 @@ fn main() -> eframe::Result {
         Box::new(|creation| {
             style::apply(&creation.egui_ctx);
             palette::apply(&creation.egui_ctx);
-            Ok(Box::new(App::new(Store::user())))
+            let mut app = App::new(Store::user());
+            app.drive_reader.refresh(&creation.egui_ctx, &app.drives);
+            Ok(Box::new(app))
         }),
     )
-}
-
-#[cfg(windows)]
-fn drives() -> Vec<PathBuf> {
-    ('A'..='Z')
-        .map(|letter| PathBuf::from(format!("{letter}:\\")))
-        .filter(|path| path.exists())
-        .collect()
-}
-
-/// The startup volume, then the other mounted volumes.
-#[cfg(target_os = "macos")]
-fn drives() -> Vec<PathBuf> {
-    let mut volumes: Vec<PathBuf> = std::fs::read_dir("/Volumes")
-        .into_iter()
-        .flatten()
-        .filter_map(Result::ok)
-        // The startup volume appears here as a symlink to `/`.
-        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-        .map(|e| e.path())
-        .collect();
-    volumes.sort();
-    volumes.insert(0, PathBuf::from("/"));
-    volumes
 }
 
 struct Scan {
@@ -223,7 +202,9 @@ enum Picking {
 }
 
 struct App {
+    /// The drives known so far.
     drives: Vec<PathBuf>,
+    drive_reader: drives::Reader,
     /// The path in the path field. Empty after a scan of the usual suspects.
     target: PathBuf,
     /// The target that such a scan took out of the field.
@@ -254,11 +235,12 @@ struct App {
 
 impl App {
     fn new(store: Option<Store>) -> Self {
-        let drives = drives();
+        let drive = drives::system();
         let mut app = Self {
-            target: drives.first().cloned().unwrap_or_default(),
-            last_target: drives.first().cloned().unwrap_or_default(),
-            drives,
+            target: drive.clone(),
+            last_target: drive.clone(),
+            drives: vec![drive],
+            drive_reader: drives::Reader::new(),
             browser: None,
             scan: None,
             state: State::Idle,
@@ -451,7 +433,7 @@ impl App {
     }
 
     fn drive_picker(&mut self, ui: &mut egui::Ui) {
-        egui::ComboBox::from_id_salt("drive")
+        let list = egui::ComboBox::from_id_salt("drive")
             .selected_text("Drives")
             .width(70.0)
             .show_ui(ui, |ui| {
@@ -463,6 +445,8 @@ impl App {
                     );
                 }
             });
+        self.drive_reader
+            .list_is(list.inner.is_some(), ui.ctx(), &self.drives);
     }
 
     /// The menu at the right edge, with the theme switch and About.
@@ -530,7 +514,8 @@ impl App {
     /// The folder button and the path field, added from the right.
     fn target_field(&mut self, ui: &mut egui::Ui) {
         if ui.button("Choose folder…").clicked() {
-            self.browser = Some((Browser::new(self.browse_from()), Picking::Target));
+            let browser = Browser::new(ui.ctx(), self.browse_from());
+            self.browser = Some((browser, Picking::Target));
         }
         let mut text = self.target.to_string_lossy().into_owned();
         let hint = if self.shows_suspects() {
@@ -908,12 +893,19 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.show(ui);
     }
+
+    /// Leaves the tree to the system, which frees it at once; freeing node by node takes a while and,
+    /// for very deep folders, more stack than this thread has.
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        std::mem::forget(std::mem::replace(&mut self.state, State::Idle));
+    }
 }
 
 impl App {
     /// Draws one frame of the window.
     fn show(&mut self, ui: &mut egui::Ui) {
         let ctx = &ui.ctx().clone();
+        self.drive_reader.poll(&mut self.drives);
         self.poll_scan();
         let colors = palette::of(&ctx.global_style().visuals);
         // Panels leave the strip of their separator line unpainted.

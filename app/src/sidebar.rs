@@ -147,7 +147,8 @@ impl App {
             ui.with_layout(layout, |ui| {
                 if add_button(ui).clicked() {
                     self.hint = None;
-                    self.browser = Some((Browser::new(self.browse_from()), Picking::Suspect));
+                    self.browser =
+                        Some((Browser::new(ui.ctx(), self.browse_from()), Picking::Suspect));
                 }
                 let now = ui.input(|i| i.time);
                 let left = self.copied.map_or(0.0, |until| until - now);

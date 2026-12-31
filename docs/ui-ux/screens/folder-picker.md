@@ -10,7 +10,8 @@ system's file dialog
 - "Up", which is disabled at the top.
 - A list of the subfolders, sorted by path. Links are not listed. If there is
   nothing to list, it says "No subfolders here." or shows the error with
-  "Details".
+  "Details". A folder that takes a while to read says "Reading…"; the buttons
+  work meanwhile.
 - "Choose this folder", the primary button, and "Close".
 
 The window keeps its size from folder to folder. It is lower in a low main

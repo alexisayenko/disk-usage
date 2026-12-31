@@ -63,7 +63,7 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 
 | ID | Steps | Expected result | Pass |
 | --- | --- | --- | --- |
-| SM-01 | Start the app. | Window "Disk Usage" with toolbar, "Usual suspects" panel and the hint "Pick a drive or folder, then press Scan." The path is the first drive. | [ ] |
+| SM-01 | Start the app. | Window "Disk Usage" with toolbar, "Usual suspects" panel and the hint "Pick a drive or folder, then press Scan." The path is the system drive. | [ ] |
 | SM-02 | Type the path of `T` in the path field, click "Scan". | Tree with the root expanded; rows sorted by size, largest first. Disk line, usage bar and status bar appear. | [ ] |
 | SM-03 | Click the triangle of `big`, click it again. | It opens to `a.bin` (66.7%) and `b.bin` (33.3%), then closes. | [ ] |
 | SM-04 | Click `big`, Ctrl-click `small`. | Both rows highlighted; status bar shows "2 selected: 15.0 MB · 100.0% of scan · N% of disk". | [ ] |
@@ -77,6 +77,7 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 | ID | Steps | Expected result | Pass |
 | --- | --- | --- | --- |
 | CH-01 | Open "Drives", pick another drive. | The path field shows its root; no scan starts. | [ ] |
+| CH-09 | Plug in a drive while the app runs, then open "Drives" with a typed path in the field. | The new drive is listed, at once or a moment later; the typed path stays. | [ ] |
 | CH-02 | Clear the path field, then type a relative path such as `abc`. | The empty field says "Type a path to scan."; "Scan" is disabled both times. | [ ] |
 | CH-03 | With `T` as target, click "Choose folder…". | Window "Choose folder", in the style of About, shows `T`, its subfolders in path order, no files and no `link`. A folder without subfolders says "No subfolders here." | [ ] |
 | CH-04 | Click a subfolder, then "Up" repeatedly. | The path follows; "Up" is disabled at the drive root. | [ ] |

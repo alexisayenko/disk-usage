@@ -511,6 +511,7 @@ impl Window {
         fs::create_dir(&target).unwrap();
         let mut app = App::new(Some(Store::in_config(tmp.path())));
         app.drives = vec![target.clone()];
+        app.drive_reader = drives::Reader::with(|_| Vec::new());
         app.last_target.clone_from(&target);
         app.target = target;
         let mut window = Self {
@@ -575,6 +576,21 @@ impl Window {
     fn click_at(&mut self, pos: Pos2, button: PointerButton) {
         let app = &mut self.app;
         self.screen.click(pos, button, &mut |ui| app.show(ui));
+        self.settle();
+    }
+
+    /// Draws frames until the drives and the folder in the picker have been read.
+    fn settle(&mut self) {
+        let start = Instant::now();
+        let reading = |app: &App| {
+            let picker = app.browser.as_ref();
+            app.drive_reader.is_reading() || picker.is_some_and(|(browser, _)| browser.is_reading())
+        };
+        while reading(&self.app) {
+            assert!(start.elapsed() < Duration::from_secs(30), "no answer");
+            std::thread::sleep(Duration::from_millis(1));
+            self.frames();
+        }
     }
 
     fn click(&mut self, text: &str) {
@@ -828,6 +844,28 @@ fn a_drive_is_picked_from_the_list() {
 }
 
 #[test]
+fn opening_the_list_finds_a_new_drive_and_keeps_a_typed_path() {
+    let mut window = Window::new();
+    let new = window.tmp.path().join("a new drive");
+    let found = new.clone();
+    window.app.drive_reader = drives::Reader::with(move |_| {
+        let found = found.clone();
+        vec![Box::new(move || vec![(found, true)])]
+    });
+    window.app.target = PathBuf::new();
+    window.frames();
+    window.click(TYPE_PATH);
+    window.frame(vec![Event::Text("typed".into())]);
+
+    window.click("Drives");
+    assert!(window.screen.shows(&new.display().to_string()));
+    assert_eq!(window.app.drives, [new.clone(), window.target()]);
+    assert_eq!(window.app.target, Path::new("typed"));
+    window.click(&new.display().to_string());
+    assert_eq!(window.app.target, new);
+}
+
+#[test]
 fn the_picker_chooses_a_target_or_a_suspect() {
     let mut window = Window::new();
     let inner = window.target().join("inner");
@@ -839,7 +877,10 @@ fn the_picker_chooses_a_target_or_a_suspect() {
     assert!(window.app.browser.is_none());
     assert!(window.app.suspects.is_empty());
 
-    window.app.browser = Some((Browser::new(inner.clone()), Picking::Suspect));
+    window.app.browser = Some((
+        Browser::new(&window.screen.ctx, inner.clone()),
+        Picking::Suspect,
+    ));
     window.app.target = window.target();
     window.frames();
     window.click("Choose this folder");

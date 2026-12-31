@@ -2,6 +2,7 @@ use super::*;
 use crate::tests::Screen;
 
 use egui::{pos2, PointerButton};
+use std::time::Instant;
 
 /// The picker alone on a screen, and what it answered last.
 struct Picker {
@@ -12,13 +13,34 @@ struct Picker {
 
 impl Picker {
     fn new(dir: PathBuf) -> Self {
+        let screen = Screen::new();
         let mut picker = Self {
-            browser: Browser::new(dir),
-            screen: Screen::new(),
+            browser: Browser::new(&screen.ctx, dir),
+            screen,
             outcome: Outcome::Open,
         };
-        picker.frames();
+        picker.settle();
         picker
+    }
+
+    /// Draws frames until the folder has been read.
+    fn settle(&mut self) {
+        let start = Instant::now();
+        while self.browser.is_reading() {
+            assert!(start.elapsed() < Duration::from_secs(30), "no answer");
+            std::thread::sleep(Duration::from_millis(1));
+            self.frames();
+        }
+        self.frames();
+    }
+
+    /// Makes the reading of the current folder last until the returned sender answers.
+    fn hold(&mut self) -> mpsc::Sender<Result<Vec<PathBuf>, String>> {
+        let (sender, result) = mpsc::channel();
+        let since = self.screen.ctx.input(|i| i.time);
+        self.browser.folders.clear();
+        self.browser.reading = Some(Reading { result, since });
+        sender
     }
 
     fn frames(&mut self) {
@@ -26,6 +48,7 @@ impl Picker {
         for _ in 0..3 {
             self.screen.frame(Vec::new(), &mut |ui| {
                 browser.show(ui.ctx());
+                details::show(ui.ctx());
             });
         }
     }
@@ -65,6 +88,7 @@ impl Picker {
 
     fn click(&mut self, text: &str) {
         self.click_at(self.screen.at(text).center());
+        self.settle();
     }
 }
 
@@ -108,6 +132,50 @@ fn a_folder_that_cannot_be_read_says_why_and_can_be_left() {
     picker.click("Up");
     assert!(picker.screen.shows("there"));
     assert!(!picker.screen.shows("Details"));
+}
+
+#[test]
+fn a_slow_folder_can_be_left_and_its_late_answer_is_ignored() {
+    let tmp = tempfile::tempdir().unwrap();
+    let slow = tmp.path().join("slow");
+    fs::create_dir(&slow).unwrap();
+    let mut picker = Picker::new(slow.clone());
+    let late = picker.hold();
+    picker.frames();
+    assert!(picker.screen.shows(READING) && !picker.screen.shows(EMPTY));
+    assert!(picker.screen.shows(&slow.display().to_string()));
+
+    picker.click("Up");
+    assert_eq!(picker.browser.dir, tmp.path());
+    assert!(picker.screen.shows("slow") && !picker.screen.shows(READING));
+    assert!(late.send(Ok(vec![slow.join("late")])).is_err());
+    picker.frames();
+    assert!(picker.screen.shows("slow") && !picker.screen.shows("late"));
+
+    // An answer in time is shown.
+    let answer = picker.hold();
+    answer.send(Ok(vec![slow.join("in time")])).unwrap();
+    picker.settle();
+    assert!(picker.screen.shows("in time"));
+}
+
+#[test]
+fn a_folder_being_read_can_be_closed_and_a_fast_one_does_not_say_so() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut picker = Picker::new(tmp.path().to_path_buf());
+    let _never = picker.hold();
+    let browser = &mut picker.browser;
+    picker.screen.frame(Vec::new(), &mut |ui| {
+        browser.show(ui.ctx());
+    });
+    assert!(!picker.screen.shows(READING) && !picker.screen.shows(EMPTY));
+
+    picker.click_at(picker.screen.at("Close").center());
+    assert!(matches!(picker.outcome, Outcome::Closed));
+    picker.outcome = Outcome::Open;
+    picker.escape();
+    assert!(matches!(picker.outcome, Outcome::Closed));
+    assert!(picker.browser.is_reading());
 }
 
 #[test]

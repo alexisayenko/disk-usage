@@ -11,13 +11,14 @@ the desktop UI (package `disk-usage`). The reasons are in the
 | --- | --- |
 | `scanner/src/lib.rs` | Walks folders and returns a tree of nodes |
 | `scanner/tests/readonly_guard.rs` | Fails when code breaks the read-only rule |
-| `app/src/main.rs` | Main window: toolbar, size tree, status bar, drive list |
+| `app/src/main.rs` | Main window: toolbar, size tree, status bar |
 | `app/src/summary.rs` | Result of a finished scan and the texts that sum it up |
 | `app/src/format.rs` | Counts and sizes as text |
 | `app/src/table.rs` | Columns, bars and icons of the tree; cutting of long paths |
 | `app/src/sidebar.rs` | Usual suspects panel, its sizes and the jump to the tree |
 | `app/src/suspects.rs` | Reads and writes the usual suspects list, the only written file |
-| `app/src/browser.rs` | Folder picker |
+| `app/src/drives.rs` | Reads the drive list in the background |
+| `app/src/browser.rs` | Folder picker; reads folders in the background |
 | `app/src/about.rs` | About window and license text |
 | `app/src/details.rs` | Error messages and the Details window |
 | `app/src/capture.rs` | Runs a scan and catches its panic or error |
@@ -53,11 +54,25 @@ missing item from a skipped link.
 The `fs4` crate reads the disk's total and free space, as the Rust standard
 library cannot.
 
+## Drives and folders
+
+A slow or disconnected drive must not freeze the window, so these are read on
+threads that answer over a channel:
+
+- The drive list is read at start and each time "Drives" is opened. On Windows
+  each drive letter has its own thread, so a stuck drive does not hold up the
+  others. Until a drive answers, the list keeps what it knew about it, and that
+  drive is not asked again.
+- Each folder in the folder picker has its own thread. An answer for a folder
+  the user has left is dropped.
+
+At start the app knows only the system drive, which is also the first target.
+
 ## Platform differences
 
 | Part | Windows | macOS |
 | --- | --- | --- |
-| Drive list, read once at start | Drive letters that exist | `/`, then the folders in `/Volumes` |
+| Drive list | Drive letters that exist | `/`, then the folders in `/Volumes` |
 | File size | Logical length | Allocated blocks |
 | Not entered | Links | Links, other devices, second paths to one folder (firmlinks) |
 | Link | Reparse point | Symlink |
