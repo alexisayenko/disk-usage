@@ -7,9 +7,8 @@ Manual checks of the app, for what the automated tests in
 
 Run the smoke subset first, then the rest. Tick the Pass box per case in a
 copy, or write the run to `results-<date>.md` in this folder, with the version,
-OS and date. Last run: [2026-12-30](results-2026-12-30.md).
-The changes of [task-0025](../tasks/task-0025.md) came later and have not been
-checked by hand.
+OS and date. Last full run: [2026-12-30](results-2026-12-30.md).
+Last partial run: [2026-12-31](results-2026-12-31.md).
 
 ## Setup
 
