@@ -1,12 +1,16 @@
 # Decisions
 
-Architecture decision records, one file per decision:
-`adr-NNNN-<slug>.md`. The format rules are in
-[`../README.md#common-slots`](../README.md#common-slots).
+Architecture decision records (ADRs), one file per decision:
+`adr-NNNN-<slug>.md`.
 
-These first records were written on 2026-12-23 from the code, its comments
-and the project instructions. Where no reason or alternative was written
-down, they say "not recorded".
+- Each record starts with a status line: status, date and task.
+- Do not rewrite an accepted decision. Record a later change as a dated
+  amendment in the same file, or in a new ADR that both files link to.
+- Do not delete or renumber a record.
+
+Records 0001 to 0007 were written on 2026-12-23 from the code, its comments and
+the project instructions. Where no reason or alternative was written down, they
+say "not recorded".
 
 | ADR | Decision | Status |
 | --- | --- | --- |

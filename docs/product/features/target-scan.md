@@ -1,31 +1,28 @@
 # Scan a target
 
-The user can scan the chosen drive or folder, watch progress and cancel.
+The user can scan the chosen drive or folder, watch the progress and cancel.
 
-- "Scan" is available when the path is absolute and no scan is running.
-- Progress shows folders, files, size and, if any, the items that
-  couldn't be opened so far.
-- "Cancel" stops the scan; no partial result is shown. The window is ready
-  again at once, while the scan threads wind down in the background.
-- When done, the line under the toolbar gives the disk's used and free space,
-  with a bar. The status bar at the bottom gives the total size, file count,
-  time and, unless zero, the items that couldn't be opened, links skipped and
-  other errors.
-- After a scan of a whole drive, the used space that couldn't be scanned (used
-  minus scanned) is shown, if it is at least 1 GB and 1% of the used space. The
-  tooltip lists possible causes; the app does not know which apply.
-- A target that cannot be read gives "Cannot scan: ...". An unexpected failure
-  gives "The scan stopped because of an error. Try again."
-- "Details" beside either shows the exact error with the version, system and
-  scanned path, to select or copy. A new scan clears it
-  ([ADR-0014](../../tech/decisions/adr-0014-scan-errors-in-memory.md)).
+- "Scan" works when the path is absolute and no scan is running.
+- While a scan runs, the app shows the number of folders and files, the size
+  and, if there are any, the items that couldn't be opened.
+- "Cancel" stops the scan at once and shows no partial result. The scan threads
+  finish in the background.
+- After a scan, the line under the toolbar shows the used and free space of the
+  disk, with a bar. The status bar shows the total size, the file count and the
+  time. It also shows items that couldn't be opened, skipped links and other
+  errors, unless they are zero.
+- After a scan of a whole drive, the app shows how much used space it couldn't
+  scan (used space minus scanned size). It does so only from 1 GB and 1% of the
+  used space. The tooltip lists possible causes, as the app does not know which
+  one applies.
 
-Concepts: [scan target](../concepts/scan-target.md),
-[size tree](../concepts/size-tree.md). Screen:
-[main window](../../ui-ux/screens/main-window.md).
+## Errors
 
-## Related tasks
+- A target that cannot be read gives "Cannot scan: ...".
+- An unexpected failure gives "The scan stopped because of an error. Try
+  again."
+- "Details" shows the exact error, which the user can copy
+  ([ADR-0014](../../tech/decisions/adr-0014-scan-errors-in-memory.md)). A new
+  scan clears it.
 
-- [task-0001](../../tasks/task-0001.md) — sizes and boundaries on macOS.
-- [task-0015](../../tasks/task-0015.md) — usage bar and unseen space.
-- [task-0019](../../tasks/task-0019.md) — error details.
+Screen: [main window](../../ui-ux/screens/main-window.md).

@@ -46,8 +46,8 @@ Rust (MSVC toolchain on Windows) with eframe/egui and rayon, as a Cargo
 workspace: `scanner` (parallel directory scanner library) and `app` (desktop UI,
 package `disk-usage`). Deploy target: a local `target\release\disk-usage.exe` on
 Windows or `target/release/disk-usage` on macOS; a `v*` tag builds and publishes
-release archives ([docs/tech/ci-cd.md](docs/tech/ci-cd.md)). The
-v0.2.0 GitHub release has Windows x64 and macOS arm64 builds, v0.3.0 Windows x64 only.
+release archives ([docs/tech/ci-cd.md](docs/tech/ci-cd.md)). Published
+builds: [docs/release/README.md](docs/release/README.md#releases).
 
 ## Project-meta
 
@@ -81,9 +81,9 @@ Public GitHub repo
 
 ## Where to look for more
 
-- [README.md](README.md) — repo entry point + structure
-- [docs/README.md](docs/README.md) — docs subtree map
+- [README.md](README.md) — what the app is, download, build, read-only promise
+- [docs/README.md](docs/README.md) — docs map and rules
 - [docs/tech/decisions/README.md](docs/tech/decisions/README.md) — ADRs
-- [docs/tech/ci-cd.md](docs/tech/ci-cd.md) — CI/CD playbook
-- [docs/product/README.md](docs/product/README.md) — product idea and
+- [docs/tech/ci-cd.md](docs/tech/ci-cd.md) — CI, making a release
+- [docs/product/README.md](docs/product/README.md) — features and
   constraints

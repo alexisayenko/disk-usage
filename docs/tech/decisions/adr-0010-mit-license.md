@@ -18,7 +18,7 @@ text, both crates declare `license = "MIT"`, and the About window names it.
 - Anyone may use, change, redistribute and sell the software, keeping the
   copyright and permission notice.
 - Third-party dependencies keep their own licenses
-  ([compliance](../../business/compliance.md)).
+  ([licenses](../../release/README.md#licenses)).
 
 ## Alternatives
 

@@ -30,6 +30,6 @@ is involved, and only absolute paths are accepted.
 ## Consequences
 
 - The item is selected, never opened or run.
-- A failure to start the program is shown in the status line. On macOS, `open`
+- A failure to start the program is shown below the status bar. On macOS, `open`
   starting and then failing is not reported.
 - The guard test allows exactly one `Command::new`.

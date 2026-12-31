@@ -1,9 +1,9 @@
 # Test plan: UI/UX
 
-Manual checks of the app's workflows. Automated test layers are in
-[`../tech/ci-cd.md`](../tech/ci-cd.md). Behaviour under test:
-[features](../product/features/README.md) and
-[screens](../ui-ux/screens/README.md).
+Manual checks of the app, for what the automated tests in
+[CI](../tech/ci-cd.md#ci) cannot prove. What the app should do is in the
+[features](../product/README.md#features) and
+[screens](../ui-ux/README.md#screens).
 
 Run the smoke subset first, then the rest. Tick the Pass box per case in a
 copy, or write the run to `results-<date>.md` in this folder, with the version,
@@ -57,7 +57,7 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 - A symlink to a folder is listed as a file and still counted as a link not
   followed. A Windows junction is not listed.
 - Privacy protection can deny some folders until access is granted.
-- The screen docs note that the macOS screens have not been checked by hand.
+- The macOS app has not been checked by hand yet.
 
 ## Smoke (about 5 minutes)
 

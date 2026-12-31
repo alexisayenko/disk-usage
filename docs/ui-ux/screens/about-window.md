@@ -1,29 +1,28 @@
 # About window
 
-A modal window over the main window.
+A modal window over the main window. For what it is for, see
+[View About](../../product/features/about-view.md).
 
 ## Layout
 
-- Centred icon, name, version (from the package) and a one-line description.
-- The read-only guarantee and its one exception, in a tinted card.
-- "Author", "License", "Built with", "AI" and "Themes" in two columns. "MIT" and
-  the theme names are links.
-- The repository link with a copy icon button.
-- The "as is" and AI-written disclaimer, and "Close".
+From top to bottom:
 
-- **License page:** replaces all of the above with the license text, which can be
-  selected and scrolled, and "Back".
+- The icon, the name, the version and one line about the app.
+- The read-only promise and its one exception, in a tinted card.
+- "Author", "License", "Built with", "AI" and "Themes", in two columns. "MIT"
+  and the theme names are links.
+- The repository link with a copy button. After a click the button shows a check
+  mark.
+- The disclaimer, and "Close".
 
-It fits the window at its start size and scrolls in a lower one.
+The license page replaces all of this with the license text, which can be
+selected, and "Back".
 
-## Navigation
+The window fits into the main window at its start size. In a lower main window
+its contents scroll.
 
-- In: "About" in the menu of the [main window](main-window.md).
-- "MIT" opens the license page; "Back" or Esc returns to the first page.
-- Out: "Close", Esc or a click outside.
+## Open and close
 
-## Features
-
-[View About](../../product/features/about-view.md).
-
-On macOS this screen has not been checked by hand.
+- Open: "About" in the menu of the [main window](main-window.md).
+- "MIT" opens the license page. "Back" or Esc returns to the first page.
+- Close: "Close", Esc or a click outside.

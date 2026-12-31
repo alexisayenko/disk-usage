@@ -1,66 +1,74 @@
 # Architecture
 
-One desktop process, built from a Cargo workspace of two crates. The app reads
-a disk's total and free space with the `fs4` crate, as the standard library has
-no call for it.
+One desktop process, built with Rust, eframe/egui and rayon. The Cargo workspace
+has two crates: `scanner`, a library that scans folders in parallel, and `app`,
+the desktop UI (package `disk-usage`). The reasons are in the
+[decisions](decisions/README.md).
 
-## Parts
+## Source files
 
 | Path | Role |
 | --- | --- |
-| `scanner/src/lib.rs` | walks a folder tree, returns a tree of nodes |
-| `app/src/main.rs` | window, toolbar, size tree, drive list |
-| `app/src/table.rs` | column layout, bars, icons of the tree and side list |
-| `app/src/palette.rs` | the dark and light colours |
-| `app/src/style.rs` | text sizes, spacing |
-| `app/src/icon.rs` | the application icon |
-| `app/build.rs` | embeds `app/icon.ico` in the Windows executable |
-| `app/src/about.rs` | the About window and the license text |
-| `app/src/menu.rs` | the look of the toolbar menu and the right-click menus |
-| `app/src/capture.rs` | catches a panic or error of a scan |
-| `app/src/details.rs` | error notices and the Details window |
-| `app/src/browser.rs` | in-app folder picker |
-| `app/src/explorer.rs` | reveal in Explorer or Finder, open the three fixed web links |
-| `app/src/sidebar.rs` | the usual suspects panel, its sizes and the jump to the tree |
-| `app/src/suspects.rs` | the usual suspects list, the one written file |
-| `app/src/tests.rs` | drives the whole window with made-up clicks and keys, without opening one |
-| `scanner/tests/readonly_guard.rs` | guards the read-only rule |
+| `scanner/src/lib.rs` | Walks folders and returns a tree of nodes |
+| `scanner/tests/readonly_guard.rs` | Fails when code breaks the read-only rule |
+| `app/src/main.rs` | Main window: toolbar, size tree, status bar, drive list |
+| `app/src/table.rs` | Columns, bars and icons of the tree; cutting of long paths |
+| `app/src/sidebar.rs` | Usual suspects panel, its sizes and the jump to the tree |
+| `app/src/suspects.rs` | Reads and writes the usual suspects list, the only written file |
+| `app/src/browser.rs` | Folder picker |
+| `app/src/about.rs` | About window and license text |
+| `app/src/details.rs` | Error messages and the Details window |
+| `app/src/capture.rs` | Runs a scan and catches its panic or error |
+| `app/src/explorer.rs` | Starts Explorer, Finder or the browser; the only process launch |
+| `app/src/menu.rs` | Look of all menus |
+| `app/src/palette.rs` | Colors of both themes |
+| `app/src/style.rs` | Text sizes, spacing, the primary button |
+| `app/src/icon.rs` | Draws the app icon |
+| `app/build.rs` | Puts `app/icon.ico` into the Windows program |
+| `app/src/tests.rs` | Drives the whole window with simulated input, without opening it |
 
-## Scan data flow
+## Scan
 
-1. The UI starts a thread that calls `scanner::scan(root, progress)`.
-2. The scan builds a new rayon pool with 16 MiB worker stacks, because the
-   recursion follows folder depth.
-3. `Progress` holds atomic counters (files, folders, bytes, denied, errors,
-   links skipped) and the cancel flag. The UI repaints every 100 ms while a
-   scan runs.
-4. The result comes back over a channel: the whole tree, or "cancelled" or an
-   error. A panic is caught and becomes an error with its message and position
-   ([ADR-0014](decisions/adr-0014-scan-errors-in-memory.md)). A cancelled scan
-   returns no partial tree.
+1. The UI starts a thread that calls `scanner::scan`.
+2. The scan makes its own rayon thread pool. Its threads have 16 MiB stacks,
+   because the recursion goes as deep as the folders do.
+3. `Progress` holds counters and the cancel flag, which both sides can use at
+   the same time. The UI redraws every 100 ms while a scan runs.
+4. The result comes back over a channel: the whole tree, "cancelled" or an
+   error. A panic becomes an error
+   ([ADR-0014](decisions/adr-0014-scan-errors-in-memory.md)).
 
-A scan of the usual suspects calls `scanner::scan_list` instead. It scans each
-path as its own target, in order of resolved path, and leaves out one that an
-earlier tree already holds, so nothing is counted twice.
+"Scan all" calls `scanner::scan_list` instead. It scans each listed path as its
+own target and leaves out a path that an earlier tree already holds, so nothing
+is counted twice.
 
-After any scan the panel looks up each listed path in the new tree and keeps the
-size it finds in memory. A path the tree should hold but does not is checked on
-disk, metadata only, to tell a missing item from a skipped link.
+After any scan, the panel looks up each listed path in the new tree. If a path
+should be there but is not, the app checks its metadata on disk, to tell a
+missing item from a skipped link.
 
-The tree is held in memory only. Children are sorted by size, then name.
+The `fs4` crate reads the disk's total and free space, as the Rust standard
+library cannot.
 
 ## Platform differences
 
 | Part | Windows | macOS |
 | --- | --- | --- |
-| Drive list | drive letters that exist | `/`, then `/Volumes` folders |
-| File size | logical length | allocated blocks |
-| Boundaries | none beyond links | other devices, firmlinks |
-| Link | reparse point | symlink |
+| Drive list, read once at start | Drive letters that exist | `/`, then the folders in `/Volumes` |
+| File size | Logical length | Allocated blocks |
+| Not entered | Links | Links, other devices, second paths to one folder (firmlinks) |
+| Link | Reparse point | Symlink |
 | Reveal | `explorer.exe /select` | `/usr/bin/open -R` |
 | Web links | `explorer.exe <address>` | `/usr/bin/open <address>` |
 
-The drive list and reveal have Windows and macOS implementations only. The
-drive list is read once, at start.
+The app does not build for other systems.
 
-Decisions behind this: [`decisions/`](decisions/README.md).
+## Known gaps
+
+- The current UI has not been checked by hand on macOS.
+- On macOS, the app does not notice when `open` starts but then fails
+  ([ADR-0004](decisions/adr-0004-reveal-only-process-launch.md)).
+- On a Windows drive letter made with `subst`, the disk line says "Disk: size
+  unknown" ([test results](../test-plans/results-2026-12-30.md#findings)).
+- With "Light" or "Dark" chosen, the title bar may go back to the system's
+  colors when a system setting changes
+  ([task-0024](../tasks/task-0024.md)).

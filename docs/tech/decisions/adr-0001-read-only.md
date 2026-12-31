@@ -18,7 +18,8 @@ There is no elevation, and no delete, clean-up or move feature.
 - `clippy.toml` lists disallowed methods and types; both crate roots `deny`
   those lints outside tests and `forbid(unsafe_code)`.
 - `scanner/tests/readonly_guard.rs` scans the non-test sources for forbidden
-  APIs, allows only listed `fs::` items and a single `Command::new`, and
+  APIs, allows only listed `fs::` items and a single `Command::new`, and gives
+  `app/src/suspects.rs` its three extra calls (see the amendment). It also
   checks that the guard attributes stay and that eframe persistence and `rfd`
   are absent from `app/Cargo.toml`.
 - `scanner/src/tests.rs` compares a temporary tree before and after a scan.
@@ -27,9 +28,10 @@ There is no elevation, and no delete, clean-up or move feature.
 ## Limits
 
 - The guard and lints cover the `app` and `scanner` sources, not dependencies.
-  The app turns on clipboard support in `egui-winit` (the `arboard` crate) and leaves its
-  link-opening support off. The app code creates no `egui::Hyperlink`; its three web
-  links are [ADR-0013](adr-0013-three-fixed-web-addresses.md).
+  The app turns on the clipboard support of `egui-winit` (the `arboard` crate)
+  and leaves its link-opening support off. The app code uses no
+  `egui::Hyperlink`. Its three web links are covered by
+  [ADR-0013](adr-0013-three-fixed-web-addresses.md).
 - Some `clippy.toml` entries name Windows-only symlink functions, so clippy on
   macOS warns that they are unreachable. The guard test still rejects
   `fs::symlink` through its `fs::` allowlist.
