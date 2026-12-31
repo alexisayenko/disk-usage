@@ -51,7 +51,7 @@ The workflow then builds `disk-usage-<version>-windows-x64.zip` and
 `THIRD-PARTY-LICENSES.txt`. The workflow attaches them to the GitHub release for
 the tag, and creates that release if there is none. The builds are not signed.
 
-The release workflow has not run yet. All releases up to v0.3.0 were made by
+The workflow has made the releases since v0.4.0. The earlier ones were made by
 hand.
 
 ## Dependabot
