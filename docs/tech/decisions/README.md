@@ -28,3 +28,4 @@ say "not recorded".
 | [0012](adr-0012-icon-in-code-and-exe.md) | One mark, drawn in code and embedded in the .exe | Accepted |
 | [0013](adr-0013-three-fixed-web-addresses.md) | The About window opens three fixed addresses | Accepted |
 | [0014](adr-0014-scan-errors-in-memory.md) | Exact errors are kept in memory and shown on request | Accepted |
+| [0015](adr-0015-drives-read-in-background.md) | Drives and folders are read in the background | Accepted |

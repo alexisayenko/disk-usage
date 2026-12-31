@@ -8,6 +8,8 @@ Manual checks of the app, for what the automated tests in
 Run the smoke subset first, then the rest. Tick the Pass box per case in a
 copy, or write the run to `results-<date>.md` in this folder, with the version,
 OS and date. Last run: [2026-12-30](results-2026-12-30.md).
+The changes of [task-0025](../tasks/task-0025.md) came later and have not been
+checked by hand.
 
 ## Setup
 
@@ -77,7 +79,6 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 | ID | Steps | Expected result | Pass |
 | --- | --- | --- | --- |
 | CH-01 | Open "Drives", pick another drive. | The path field shows its root; no scan starts. | [ ] |
-| CH-09 | Plug in a drive while the app runs, then open "Drives" with a typed path in the field. | The new drive is listed, at once or a moment later; the typed path stays. | [ ] |
 | CH-02 | Clear the path field, then type a relative path such as `abc`. | The empty field says "Type a path to scan."; "Scan" is disabled both times. | [ ] |
 | CH-03 | With `T` as target, click "Choose folder…". | Window "Choose folder", in the style of About, shows `T`, its subfolders in path order, no files and no `link`. A folder without subfolders says "No subfolders here." | [ ] |
 | CH-04 | Click a subfolder, then "Up" repeatedly. | The path follows; "Up" is disabled at the drive root. | [ ] |
@@ -85,6 +86,9 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 | CH-06 | Open the picker, navigate, close it: with "Close", with Esc and by clicking outside. | The target is unchanged each time. | [ ] |
 | CH-07 | In the picker, open `denied`. | "Access is denied. (os error 5)" with "Details"; "Up" still works. | [ ] |
 | CH-08 | With the picker open, click where "Scan" is. | The picker closes; no scan starts. | [ ] |
+| CH-09 | Plug in a drive while the app runs, then open "Drives" with a typed path in the field. | The new drive is listed, at once or a moment later; the typed path stays. | [ ] |
+| CH-10 | Unplug that drive, then open "Drives" again. | The drive is gone from the list, at once or a moment later. | [ ] |
+| CH-11 | With a network drive that is disconnected or very slow: start the app, open "Drives", then open that drive in the picker. | The window reacts all the time. The other drives are listed. The picker says "Reading…" until the folder or an error shows; "Up", "Close" and Esc work meanwhile. | [ ] |
 
 ## Scan and cancel
 
@@ -97,6 +101,7 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 | SC-05 | Scan `T`, then scan another folder. | The old tree and selection are cleared as the new scan starts. | [ ] |
 | SC-06 | Scan `T` and read the status bar. | "Scanned: 15.0 MB in 4 files", a time, "1 item couldn't be opened · 1 link skipped", no "other errors" (macOS: 5 files). | [ ] |
 | SC-07 | Set the path to `T`, click "Scan all" with a whole drive or another large folder listed, then "Cancel". | "Scan cancelled"; the path of `T` is back in the path field. | [ ] |
+| SC-08 | Scan a whole system drive, then scan `T`. Scan the drive again and close the app. | The second scan starts without a pause; the window closes at once. | [ ] |
 
 ## Tree browse and expand
 
@@ -122,6 +127,7 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 | SE-06 | With `a.bin` and `small` selected, close `big`. | `a.bin` is deselected; the status bar says "Shift-click or Ctrl-click to select several rows." (macOS: "Cmd-click"). | [ ] |
 | SE-07 | Select `small` and `empty`. | "2 selected: 1.0 KB · <0.1% of scan · <0.1% of disk". | [ ] |
 | SE-08 | Ctrl-click a row very fast, then Shift-click another very fast. | The row is added, then a range is selected, as with slow clicks. | [ ] |
+| SE-09 | Open a folder with many thousands of items, click the first, Shift-click the last, then scroll. | The status bar shows the total; scrolling stays smooth. | [ ] |
 
 ## Context menu
 

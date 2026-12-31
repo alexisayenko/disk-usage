@@ -54,10 +54,14 @@ missing item from a skipped link.
 The `fs4` crate reads the disk's total and free space, as the Rust standard
 library cannot.
 
+A new scan frees the old tree on its own thread, as a large one takes a while.
+When the app closes, the tree is left to the system.
+
 ## Drives and folders
 
 A slow or disconnected drive must not freeze the window, so these are read on
-threads that answer over a channel:
+threads that answer over a channel
+([ADR-0015](decisions/adr-0015-drives-read-in-background.md)):
 
 - The drive list is read at start and each time "Drives" is opened. On Windows
   each drive letter has its own thread, so a stuck drive does not hold up the
@@ -84,6 +88,8 @@ The app does not build for other systems.
 ## Known gaps
 
 - The current UI has not been checked by hand on macOS.
+- After a scan, the window still waits for the metadata of a listed path that the
+  scan should have reached but did not. On a slow drive this can take a while.
 - On macOS, the app does not notice when `open` starts but then fails
   ([ADR-0004](decisions/adr-0004-reveal-only-process-launch.md)).
 - On a Windows drive letter made with `subst`, the disk line says "Disk: size
