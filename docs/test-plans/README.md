@@ -101,6 +101,7 @@ Clean up afterwards: `icacls $T\denied /remove:d $env:USERNAME`, then delete
 | SC-06 | Scan `T` and read the status bar. | "Scanned: 15.0 MB in 4 files", a time, "1 item couldn't be opened · 1 link skipped", no "other errors" (macOS: 5 files). | [ ] |
 | SC-07 | Set the path to `T`, click "Scan all" with a whole drive or another large folder listed, then "Cancel". | "Scan cancelled"; the path of `T` is back in the path field. | [ ] |
 | SC-08 | Scan a whole system drive, then scan `T`. Scan the drive again and close the app. | The second scan starts without a pause; the window closes at once. | [ ] |
+| SC-09 | Scan a folder with many items, scroll to the end, then scan another large folder. | The new tree starts at its top. | [ ] |
 
 ## Tree browse and expand
 

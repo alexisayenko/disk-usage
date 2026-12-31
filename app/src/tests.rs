@@ -1181,6 +1181,24 @@ fn the_keys_scroll_the_row_into_view() {
 }
 
 #[test]
+fn a_new_scan_starts_at_the_top() {
+    let mut window = Window::new();
+    for i in 0..100 {
+        fs::write(window.target().join(format!("item {i:02}")), "").unwrap();
+    }
+    window.click("Scan");
+    window.finish();
+    window.app.selection.cursor = Some(vec![79]);
+    window.press(Key::ArrowDown);
+    assert!(!window.screen.shows("item 00"));
+
+    window.click("Scan");
+    window.finish();
+    assert!(window.screen.shows("item 00"));
+    assert!(!window.screen.shows("item 80"));
+}
+
+#[test]
 fn the_right_click_menu_copies_and_lists_a_path() {
     let tree = sample();
     let docs = Path::new(&tree.name).join("docs");

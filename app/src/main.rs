@@ -215,6 +215,8 @@ struct App {
     expanded: HashSet<Vec<usize>>,
     selection: Selection,
     reveal_selected: bool,
+    /// Whether the tree is new and starts at its top.
+    scroll_to_top: bool,
     scroll: (f32, f32),
     rows: Vec<Row>,
     /// A failure that leaves the results on screen.
@@ -247,6 +249,7 @@ impl App {
             expanded: HashSet::new(),
             selection: Selection::default(),
             reveal_selected: false,
+            scroll_to_top: false,
             scroll: (0.0, 0.0),
             rows: Vec::new(),
             notice: None,
@@ -342,6 +345,7 @@ impl App {
         self.rows.clear();
         self.expanded.clear();
         self.selection = Selection::default();
+        self.scroll_to_top = true;
         self.notice = None;
         self.scan = Some(Scan {
             progress,
@@ -620,10 +624,12 @@ impl App {
         let widths = Widths::measure(ui, &format_count(tree.files));
         table::header(ui, &widths);
         let reveal_selected = std::mem::take(&mut self.reveal_selected);
+        let top = std::mem::take(&mut self.scroll_to_top).then_some(0.0);
         let mut area = style::scroll_area()
             .auto_shrink(false)
             .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible);
-        if let Some(offset) = self.offset_to_cursor().filter(|_| reveal_selected) {
+        let cursor = self.offset_to_cursor().filter(|_| reveal_selected);
+        if let Some(offset) = cursor.or(top) {
             area = area.vertical_scroll_offset(offset);
         }
 
