@@ -2,69 +2,76 @@ use super::*;
 use std::fs;
 
 use egui::{Event, Key, Modifiers, PointerButton, Pos2};
+use summary::{disk_line, unseen_line};
 
 #[test]
-fn summary_has_three_lines() {
+fn a_scan_is_summed_up_in_a_headline_and_counts() {
     const GB: u64 = 1 << 30;
-    let mut totals = Totals {
-        disk: Some((200 * GB, 50 * GB)),
-        suspects: None,
-        size: 144 * GB,
-        files: 1_617_643,
+    let mut tree = node("root", vec![]);
+    (tree.size, tree.files) = (144 * GB, 1_617_643);
+    let mut scanned = Scanned {
+        tree,
+        kind: Kind::Target {
+            disk: Some((200 * GB, 50 * GB)),
+            whole: false,
+        },
         seconds: 12.7,
         denied: 653,
         links: 120_546,
         errors: 0,
     };
+    let headline = |scanned: &Scanned| {
+        let (before, free) = scanned.headline();
+        before + &free
+    };
     assert_eq!(
-        summary(&totals),
-        "Disk Usage: 150 GB (75%) out of 200 GB total. 50 GB free (25%)\n\
-         Scanned: 144.0 GB in 1,617,643 files, 12.7 s\n\
+        headline(&scanned),
+        "Disk Usage: 150 GB (75%) out of 200 GB total. 50 GB free (25%)"
+    );
+    assert_eq!(
+        scanned.counts(),
+        "Scanned: 144.0 GB in 1,617,643 files, 12.7 s · \
          653 items couldn't be opened · 120,546 links skipped"
     );
 
-    (totals.denied, totals.links, totals.errors) = (1, 1, 1);
-    assert!(
-        summary(&totals).ends_with("\n1 item couldn't be opened · 1 link skipped · 1 other error")
-    );
-    (totals.denied, totals.links, totals.errors) = (0, 0, 2);
-    assert!(summary(&totals).ends_with(" s\n2 other errors"));
-    totals.errors = 0;
-    assert!(summary(&totals).ends_with("files, 12.7 s"));
+    (scanned.denied, scanned.links, scanned.errors) = (1, 1, 1);
+    assert!(scanned
+        .counts()
+        .ends_with(" s · 1 item couldn't be opened · 1 link skipped · 1 other error"));
+    (scanned.denied, scanned.links, scanned.errors) = (0, 0, 2);
+    assert!(scanned.counts().ends_with(" s · 2 other errors"));
+    scanned.errors = 0;
+    assert!(scanned.counts().ends_with("files, 12.7 s"));
 
-    totals.disk = None;
-    assert!(summary(&totals).starts_with("Disk: size unknown\n"));
+    for disk in [None, Some((0, 0))] {
+        scanned.kind = Kind::Target { disk, whole: false };
+        assert_eq!(headline(&scanned), "Disk: size unknown");
+    }
 
-    totals.suspects = Some(Listed {
+    scanned.kind = Kind::Suspects(Listed {
         listed: 4,
         shown: 3,
         missing: 1,
     });
-    assert!(summary(&totals).starts_with(
-        "Usual suspects: 4 listed · 1 inside another, counted once · 1 not found\nScanned: "
-    ));
+    assert_eq!(
+        headline(&scanned),
+        "Usual suspects: 4 listed · 1 inside another, counted once · 1 not found"
+    );
+    assert!(scanned.counts().starts_with("Scanned: "));
 }
 
 #[test]
 fn disk_line_has_no_decimals_and_adds_up() {
     const TENTH: u64 = (1 << 30) / 10;
-    let line = disk_line(4756 * TENTH, 521 * TENTH);
-    assert_eq!(
-        line,
-        "Disk Usage: 423 GB (89%) out of 475 GB total. 52 GB free (11%)"
-    );
-    let status = format!("{line}\nScanned: ");
-    let (before, free, after) = split_free(&status).unwrap();
-    assert!(before.ends_with("475 GB total. "));
+    let (before, free) = disk_line(4756 * TENTH, 521 * TENTH);
+    assert_eq!(before, "Disk Usage: 423 GB (89%) out of 475 GB total. ");
     assert_eq!(free, "52 GB free (11%)");
-    assert_eq!(after, "\nScanned: ");
-    assert!(split_free("Disk: size unknown\nScanned: ").is_none());
 
     const GB: u64 = 1 << 30;
-    let line = disk_line(2000 * GB, 2000 * GB - 1);
-    assert!(line.starts_with("Disk Usage: 0 GB (<0.1%) out of "));
-    assert!(disk_line(2000 * GB, 1).ends_with(" 1 GB free (<0.1%)"));
-    assert!(disk_line(2000 * GB, 0).ends_with(" 0 GB free (0%)"));
+    let (before, _) = disk_line(2000 * GB, 2000 * GB - 1);
+    assert!(before.starts_with("Disk Usage: 0 GB (<0.1%) out of "));
+    assert_eq!(disk_line(2000 * GB, 1).1, "1 GB free (<0.1%)");
+    assert_eq!(disk_line(2000 * GB, 0).1, "0 GB free (0%)");
 }
 
 #[test]
@@ -117,6 +124,29 @@ fn node(name: &str, children: Vec<Node>) -> Node {
     }
 }
 
+/// A finished scan of a folder on a disk of unknown size.
+pub fn scanned(tree: Node) -> Scanned {
+    Scanned {
+        tree,
+        kind: Kind::Target {
+            disk: None,
+            whole: false,
+        },
+        seconds: 0.0,
+        denied: 0,
+        links: 0,
+        errors: 0,
+    }
+}
+
+/// A finished scan of the usual suspects.
+fn scanned_suspects(tree: Node) -> Scanned {
+    Scanned {
+        kind: Kind::Suspects(Listed::new(tree.children.len(), &tree)),
+        ..scanned(tree)
+    }
+}
+
 /// The app with a list in a temporary config folder, and a way to draw it.
 fn app(tmp: &Path) -> (App, egui::Context) {
     let ctx = egui::Context::default();
@@ -153,7 +183,8 @@ fn listed_paths_show_the_name_first_and_missing_ones_no_share() {
     let full = |name: &str| holder.join(name).to_string_lossy().into_owned();
     let mut gone = node(&full("gone"), vec![]);
     (gone.size, gone.files, gone.problem) = (0, 0, Some(io::ErrorKind::NotFound));
-    app.tree = Some(node(SUSPECTS, vec![node(&full("projects"), vec![]), gone]));
+    let tree = node(SUSPECTS, vec![node(&full("projects"), vec![]), gone]);
+    app.state = State::Done(scanned_suspects(tree));
     app.expanded = HashSet::from([Vec::new()]);
     app.rebuild_rows();
 
@@ -189,7 +220,8 @@ fn a_scan_of_the_usual_suspects_empties_the_path_field() {
     assert_eq!(app.browse_from(), target);
     let field = |app: &mut App| texts(&ctx, |ui| app.target_field(ui));
     assert!(field(&mut app).contains(&SUSPECTS_SHOWN.to_owned()));
-    assert!(app.status.ends_with(" s"), "{}", app.status);
+    let counts = app.state.done().unwrap().counts();
+    assert!(counts.ends_with(" s"), "{counts}");
 
     // A typed path is scanned as ever.
     app.target.clone_from(&target);
@@ -285,17 +317,9 @@ fn only_folders_have_a_file_count() {
 
 #[test]
 fn the_summary_of_one_file_is_singular() {
-    let totals = Totals {
-        disk: None,
-        suspects: None,
-        size: 5,
-        files: 1,
-        seconds: 0.0,
-        denied: 0,
-        links: 0,
-        errors: 0,
-    };
-    assert!(summary(&totals).ends_with("Scanned: 5 B in 1 file, 0.0 s"));
+    let mut tree = node("root", vec![]);
+    (tree.size, tree.files) = (5, 1);
+    assert_eq!(scanned(tree).counts(), "Scanned: 5 B in 1 file, 0.0 s");
 }
 
 #[test]
@@ -500,12 +524,38 @@ impl Window {
 
     /// A window that shows `tree` as if it had been scanned.
     fn showing(tree: Node) -> Self {
+        Self::with(scanned(tree))
+    }
+
+    fn with(scanned: Scanned) -> Self {
         let mut window = Self::new();
-        window.app.tree = Some(tree);
+        window.app.state = State::Done(scanned);
         window.app.expanded = HashSet::from([Vec::new()]);
         window.app.rebuild_rows();
         window.frames();
         window
+    }
+
+    fn scanned(&mut self) -> &mut Scanned {
+        match &mut self.app.state {
+            State::Done(scanned) => scanned,
+            _ => panic!("no finished scan"),
+        }
+    }
+
+    fn set_disk(&mut self, total: u64, free: u64) {
+        self.scanned().kind = Kind::Target {
+            disk: Some((total, free)),
+            whole: false,
+        };
+    }
+
+    /// The report behind the "Details" button of a failed scan.
+    fn report(&self) -> String {
+        match &self.app.state {
+            State::Failed(problem) => problem.report.clone(),
+            _ => panic!("no failed scan"),
+        }
     }
 
     fn target(&self) -> PathBuf {
@@ -630,19 +680,19 @@ fn scan_fills_the_tree_and_says_what_it_found() {
     assert!(screen.at("docs").top() < screen.at("small.bin").top());
     assert!(!screen.shows("big.bin"));
     assert!(screen.mentions("Disk Usage: "), "the disk line");
-    let tree = window.app.tree.as_ref().unwrap();
-    let scanned = format!("Scanned: {} in 2 files, ", format_size(tree.size));
+    let done = window.app.state.done().unwrap();
+    let scanned = format!("Scanned: {} in 2 files, ", format_size(done.tree.size));
     assert!(screen.mentions(&scanned));
     // The target counts as a whole drive here, so most of the disk is unseen.
-    let (total, free) = window.app.disk.unwrap();
-    assert_eq!(window.app.unseen, unseen_line(total, free, tree.size));
+    let (total, free) = done.disk().unwrap();
+    assert_eq!(done.unseen(), unseen_line(total, free, done.tree.size));
 
     // A folder that is not a drive makes no claim about the rest of the disk.
     window.app.drives.clear();
     window.click("Scan");
     window.finish();
-    assert!(window.app.disk.is_some());
-    assert_eq!(window.app.unseen, None);
+    assert!(window.scanned().disk().is_some());
+    assert_eq!(window.scanned().unseen(), None);
 }
 
 #[test]
@@ -698,11 +748,11 @@ fn a_failed_scan_says_why_and_the_next_one_clears_it() {
     window.app.target.clone_from(&missing);
     window.click("Scan");
     window.finish();
-    assert!(window.app.tree.is_none());
+    assert!(window.app.state.tree().is_none());
     assert!(window.screen.mentions("Cannot scan: "));
 
     window.click("Details");
-    let report = window.app.failure.as_ref().unwrap().report.clone();
+    let report = window.report();
     assert!(report.contains(&format!("Scanned: {}", missing.display())));
     assert!(window.screen.shows(&report));
     window.click("Close");
@@ -711,7 +761,7 @@ fn a_failed_scan_says_why_and_the_next_one_clears_it() {
     window.app.target = window.target();
     window.click("Scan");
     window.finish();
-    assert!(window.app.tree.is_some());
+    assert!(window.app.state.tree().is_some());
     assert!(!window.screen.mentions("Cannot scan: "));
 }
 
@@ -731,15 +781,15 @@ fn a_scan_that_breaks_off_is_reported() {
     window.app.scan = Some(scan(result));
     window.finish();
     assert!(window.screen.shows(text));
-    let failure = window.app.failure.take().unwrap();
-    assert!(failure.report.contains("forced"), "{}", failure.report);
+    let report = window.report();
+    assert!(report.contains("forced"), "{report}");
+    window.app.state = State::Idle;
 
     // The thread went away without an answer.
     window.app.scan = Some(scan(mpsc::channel().1));
     window.finish();
     assert!(window.screen.shows(text));
-    let failure = window.app.failure.as_ref().unwrap();
-    assert!(failure.report.contains("ended without a result"));
+    assert!(window.report().contains("ended without a result"));
 }
 
 #[test]
@@ -752,7 +802,7 @@ fn scan_needs_a_full_path_in_the_field() {
     window.frames();
     assert_eq!(window.app.target, Path::new("relative"));
     window.click("Scan");
-    assert!(window.app.scan.is_none() && window.app.tree.is_none());
+    assert!(window.app.scan.is_none() && window.app.state.tree().is_none());
 
     window.app.target = PathBuf::new();
     window.frames();
@@ -763,7 +813,7 @@ fn scan_needs_a_full_path_in_the_field() {
     assert_eq!(window.app.target, target);
     window.click("Scan");
     window.finish();
-    assert_eq!(window.app.tree.as_ref().unwrap().name, target.as_os_str());
+    assert_eq!(window.scanned().tree.name, target.as_os_str());
 }
 
 #[test]
@@ -869,7 +919,7 @@ fn the_arrow_opens_and_closes_a_folder() {
 #[test]
 fn clicks_select_one_a_range_or_single_rows() {
     let mut window = Window::showing(sample());
-    window.app.disk = Some((40_960, 0));
+    window.set_disk(40_960, 0);
     window.frames();
     window.click("⏵");
     window.click("docs");
@@ -899,7 +949,7 @@ fn a_tiny_share_of_the_selection_is_not_shown_as_zero() {
     let mut tree = sample();
     tree.size = 100_000_000;
     let mut window = Window::showing(tree);
-    window.app.disk = Some((1 << 40, 0));
+    window.set_disk(1 << 40, 0);
     window.frames();
     window.click("docs");
     window.click_with(Modifiers::SHIFT, "c.txt");
@@ -910,7 +960,7 @@ fn a_tiny_share_of_the_selection_is_not_shown_as_zero() {
         window.app.selection_summary()
     );
 
-    let tree = window.app.tree.as_mut().unwrap();
+    let tree = &mut window.scanned().tree;
     (tree.children[0].size, tree.children[1].size) = (0, 0);
     window.frames();
     let summary = "2 selected: 0 B · 0.0% of scan · 0.0% of disk";
@@ -979,7 +1029,7 @@ fn a_right_click_anywhere_on_a_row_opens_its_menu() {
 fn the_title_row_of_the_usual_suspects_has_no_menu() {
     let mut tree = sample();
     tree.name = SUSPECTS.into();
-    let mut window = Window::showing(tree);
+    let mut window = Window::with(scanned_suspects(tree));
     // After the heading of the panel.
     let title = window.screen.places(SUSPECTS)[1];
     for x in [title.center().x, window.screen.at("Files").center().x] {
@@ -1189,19 +1239,21 @@ fn the_columns_line_up_and_spare_width_goes_to_the_name() {
 #[test]
 fn the_disk_line_shows_free_and_unseen_space() {
     const GB: u64 = 1 << 30;
-    let mut window = Window::showing(sample());
-    window.app.disk = Some((200 * GB, 50 * GB));
-    window.app.unseen = unseen_line(200 * GB, 50 * GB, 100 * GB);
-    window.app.status = format!(
-        "{}\nScanned: x\n1 link skipped",
-        disk_line(200 * GB, 50 * GB)
-    );
-    window.frames();
+    let mut tree = sample();
+    tree.size = 100 * GB;
+    let window = Window::with(Scanned {
+        kind: Kind::Target {
+            disk: Some((200 * GB, 50 * GB)),
+            whole: true,
+        },
+        links: 1,
+        ..scanned(tree)
+    });
     let screen = &window.screen;
     let line = "Disk Usage: 150 GB (75%) out of 200 GB total. 50 GB free (25%)";
     assert!(screen.shows(line));
     assert!(screen.shows("· 50 GB couldn't be scanned"));
-    assert!(screen.shows("Scanned: x · 1 link skipped"));
+    assert!(screen.shows("Scanned: 100.0 GB in 3 files, 0.0 s · 1 link skipped"));
 }
 
 #[test]
@@ -1222,7 +1274,7 @@ fn scan_all_shows_the_listed_paths_and_their_sizes() {
         .screen
         .shows("Usual suspects: 2 listed · 1 not found"));
     assert_eq!(window.app.found[&gone], Found::Missing);
-    let size = window.app.tree.as_ref().unwrap().size;
+    let size = window.scanned().tree.size;
     assert_eq!(window.app.found[&there], Found::Size(size));
     // In the panel and in the tree.
     assert_eq!(window.screen.places("there").len(), 2);
@@ -1230,6 +1282,26 @@ fn scan_all_shows_the_listed_paths_and_their_sizes() {
     window.right_click("gone");
     window.click("Remove");
     assert_eq!(window.app.suspects, [there]);
+}
+
+#[test]
+fn a_folder_named_like_the_usual_suspects_is_a_plain_target() {
+    let mut window = Window::new();
+    let folder = window.target().join(SUSPECTS);
+    fs::create_dir_all(folder.join("inner")).unwrap();
+    window.app.target.clone_from(&folder);
+    window.click("Scan");
+    window.finish();
+    assert!(!window.app.shows_suspects());
+    assert_eq!(window.app.target, folder);
+    assert!(window.screen.mentions("Disk Usage: "));
+    assert!(!window.screen.mentions("Usual suspects: "));
+
+    // Even a root with only that name, as the name decides nothing.
+    window.scanned().tree.name = SUSPECTS.into();
+    window.frames();
+    assert!(!window.app.shows_suspects());
+    assert!(window.screen.mentions("Disk Usage: "));
 }
 
 #[test]

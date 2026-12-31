@@ -8,11 +8,13 @@ mod browser;
 mod capture;
 mod details;
 mod explorer;
+mod format;
 mod icon;
 mod menu;
 mod palette;
 mod sidebar;
 mod style;
+mod summary;
 mod suspects;
 mod table;
 
@@ -30,7 +32,9 @@ use scanner::{Node, Progress, ScanError};
 use browser::{Browser, Outcome};
 use capture::Stopped;
 use details::Problem;
+use format::{format_count, format_number, format_size};
 use sidebar::Found;
+use summary::{unopened, Disk, Kind, Listed, Scanned};
 use suspects::Store;
 use table::{Columns, Widths, ROW_HEIGHT};
 
@@ -98,12 +102,34 @@ fn drives() -> Vec<PathBuf> {
 
 struct Scan {
     progress: Arc<Progress>,
-    result: Receiver<Result<Node, Stopped>>,
+    /// The tree and, for a target, its disk.
+    result: Receiver<Result<(Node, Option<Disk>), Stopped>>,
     started: Instant,
     /// The scanned path or paths, for the details of an error.
     target: String,
     /// How many paths are scanned, for a scan of the usual suspects.
     listed: Option<usize>,
+}
+
+/// What the last scan left. While a new one runs, there is nothing.
+enum State {
+    Idle,
+    Cancelled,
+    Failed(Problem),
+    Done(Scanned),
+}
+
+impl State {
+    fn done(&self) -> Option<&Scanned> {
+        match self {
+            Self::Done(scanned) => Some(scanned),
+            _ => None,
+        }
+    }
+
+    fn tree(&self) -> Option<&Node> {
+        self.done().map(|scanned| &scanned.tree)
+    }
 }
 
 struct Row {
@@ -204,21 +230,14 @@ struct App {
     last_target: PathBuf,
     browser: Option<(Browser, Picking)>,
     scan: Option<Scan>,
-    tree: Option<Node>,
+    state: State,
     expanded: HashSet<Vec<usize>>,
     selection: Selection,
-    disk: Option<(u64, u64)>,
     reveal_selected: bool,
     scroll: (f32, f32),
     rows: Vec<Row>,
-    /// A message, or after a scan the lines of `summary`.
-    status: String,
-    /// The used space of a scanned drive that the scan did not see.
-    unseen: Option<String>,
     /// A failure that leaves the results on screen.
     notice: Option<Problem>,
-    /// Why the last scan stopped.
-    failure: Option<Problem>,
     /// Whether the About window is up, and the icon it shows once loaded.
     about: bool,
     icon: Option<egui::TextureHandle>,
@@ -242,17 +261,13 @@ impl App {
             drives,
             browser: None,
             scan: None,
-            tree: None,
+            state: State::Idle,
             expanded: HashSet::new(),
             selection: Selection::default(),
-            disk: None,
             reveal_selected: false,
             scroll: (0.0, 0.0),
             rows: Vec::new(),
-            status: "Pick a drive or folder, then press Scan.".into(),
-            unseen: None,
             notice: None,
-            failure: None,
             about: false,
             icon: None,
             store,
@@ -307,7 +322,10 @@ impl App {
     fn shows_suspects(&self) -> bool {
         match &self.scan {
             Some(scan) => scan.listed.is_some(),
-            None => self.tree.as_ref().is_some_and(|t| t.name == SUSPECTS),
+            None => self
+                .state
+                .done()
+                .is_some_and(|scanned| matches!(scanned.kind, Kind::Suspects(_))),
         }
     }
 
@@ -323,20 +341,26 @@ impl App {
         let worker_progress = progress.clone();
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let _ = sender.send(capture::run(|| work(&worker_progress)));
+            let scanned = capture::run(|| work(&worker_progress)).map(|tree| {
+                let disk = match listed {
+                    Some(_) => None,
+                    None => fs4::statvfs(&tree.name)
+                        .ok()
+                        .map(|disk| (disk.total_space(), disk.available_space())),
+                };
+                (tree, disk)
+            });
+            let _ = sender.send(scanned);
             ctx.request_repaint();
         });
-        if let Some(tree) = self.tree.take() {
+        if let State::Done(old) = std::mem::replace(&mut self.state, State::Idle) {
             // If no thread can start, the tree is freed here.
-            let _ = drop_in_background(tree);
+            let _ = drop_in_background(old.tree);
         }
         self.rows.clear();
         self.expanded.clear();
         self.selection = Selection::default();
-        self.disk = None;
-        self.unseen = None;
         self.notice = None;
-        self.failure = None;
         self.scan = Some(Scan {
             progress,
             result,
@@ -358,40 +382,31 @@ impl App {
             )),
         };
         match outcome {
-            Ok(tree) => {
+            Ok((tree, disk)) => {
                 let p = &scan.progress;
-                // The usual suspects can be on several disks.
-                let disk = match scan.listed {
-                    Some(_) => None,
-                    None => fs4::statvfs(&tree.name)
-                        .ok()
-                        .map(|disk| (disk.total_space(), disk.available_space())),
+                let kind = match scan.listed {
+                    Some(listed) => Kind::Suspects(Listed::new(listed, &tree)),
+                    None => Kind::Target {
+                        disk,
+                        whole: self.drives.iter().any(|d| *d == tree.name),
+                    },
                 };
-                self.disk = disk;
-                let whole = scan.listed.is_none() && self.drives.iter().any(|d| *d == tree.name);
-                self.unseen = disk
-                    .filter(|_| whole)
-                    .and_then(|(total, free)| unseen_line(total, free, tree.size));
-                self.status = summary(&Totals {
-                    disk,
-                    suspects: scan.listed.map(|listed| Listed::new(listed, &tree)),
-                    size: tree.size,
-                    files: tree.files,
+                self.state = State::Done(Scanned {
+                    tree,
+                    kind,
                     seconds: scan.started.elapsed().as_secs_f32(),
                     denied: p.denied.load(Relaxed),
                     links: p.skipped_links.load(Relaxed),
                     errors: p.errors.load(Relaxed),
                 });
-                self.tree = Some(tree);
                 self.expanded = HashSet::from([Vec::new()]);
                 self.rebuild_rows();
                 self.update_sizes();
             }
             Err(stopped) => {
-                self.failure = stopped.problem(&scan.target);
-                if self.failure.is_none() {
-                    self.status = ScanError::Cancelled.to_string();
-                }
+                self.state = stopped
+                    .problem(&scan.target)
+                    .map_or(State::Cancelled, State::Failed);
                 self.restore_target();
             }
         }
@@ -400,7 +415,7 @@ impl App {
 
     fn rebuild_rows(&mut self) {
         self.rows.clear();
-        if let Some(tree) = &self.tree {
+        if let Some(tree) = self.state.tree() {
             push_rows(tree, &mut Vec::new(), 1.0, &self.expanded, &mut self.rows);
         }
         self.selection.keep_visible(&self.rows);
@@ -430,8 +445,8 @@ impl App {
                 parts.extend(unopened(p.denied.load(Relaxed)));
                 ui.label(format!("Scanning: {}", parts.join(", ")));
             });
-        } else if self.tree.is_some() {
-            self.usage(ui);
+        } else if let Some(scanned) = self.state.done() {
+            usage(ui, scanned);
         }
     }
 
@@ -498,7 +513,7 @@ impl App {
             // The workers can be blocked in a slow read, so the window does not wait for them.
             if let Some(scan) = self.scan.take() {
                 scan.progress.cancel();
-                self.status = ScanError::Cancelled.to_string();
+                self.state = State::Cancelled;
                 self.restore_target();
             }
         }
@@ -533,31 +548,12 @@ impl App {
         }
     }
 
-    /// The disk line of the last scan and, for a disk of known size, its bar.
-    fn usage(&self, ui: &mut egui::Ui) {
-        let headline = self.status.lines().next().unwrap_or_default();
-        ui.horizontal_wrapped(|ui| {
-            ui.label(status_text(ui, headline));
-            if let Some(unseen) = &self.unseen {
-                ui.label(format!("· {unseen}")).on_hover_text(
-                    "Used space minus the scan's total. It can include items the app has no \
-                     access to, skipped links and system data. The scan can't tell which.",
-                );
-            }
-        });
-        if let Some((total, free)) = self.disk.filter(|disk| disk.0 > 0) {
-            let size = vec2(ui.available_width(), 8.0);
-            let (track, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-            table::bar(ui, track, total.saturating_sub(free) as f32 / total as f32);
-        }
-    }
-
     /// Scan counts on the left, the selection or its hint on the right.
     fn status_bar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
-            let counts: Vec<&str> = self.status.lines().skip(1).collect();
+            let counts = self.state.done().map(Scanned::counts).unwrap_or_default();
             let colors = palette::of(ui.visuals());
-            let counts = egui::RichText::new(counts.join(" · ")).small();
+            let counts = egui::RichText::new(counts).small();
             ui.label(counts.color(colors.muted));
             ui.separator();
             let selection = egui::RichText::new(self.selection_summary()).small();
@@ -579,7 +575,7 @@ impl App {
         if menu || window || ctx.egui_wants_keyboard_input() {
             return;
         }
-        let Some(tree) = &self.tree else {
+        let Some(tree) = self.state.tree() else {
             return;
         };
         let keys = [
@@ -607,7 +603,7 @@ impl App {
 
     fn selection_summary(&self) -> String {
         let count = self.selection.picked.len();
-        let Some(tree) = self.tree.as_ref().filter(|_| count > 1) else {
+        let Some(tree) = self.state.tree().filter(|_| count > 1) else {
             let key = if cfg!(target_os = "macos") {
                 "Cmd"
             } else {
@@ -623,14 +619,14 @@ impl App {
             format_size(size),
             share(tree.size)
         );
-        if let Some((total, _)) = self.disk {
+        if let Some((total, _)) = self.state.done().and_then(Scanned::disk) {
             text.push_str(&format!(" · {} of disk", share(total)));
         }
         text
     }
 
     fn tree_view(&mut self, ui: &mut egui::Ui) {
-        let Some(tree) = &self.tree else {
+        let Some(tree) = self.state.tree() else {
             return;
         };
         let mut actions = RowActions::default();
@@ -708,7 +704,7 @@ impl App {
 
         let area = Rect::from_min_max(pos2(indent + 40.0, rect.top()), columns.name.right_bottom());
         if area.is_positive() {
-            response |= if row.index.len() == 1 && tree.name == SUSPECTS {
+            response |= if row.index.len() == 1 && self.shows_suspects() {
                 listed_name(ui, area, &path, row, note(node), color)
             } else if row.index.is_empty() && path.is_absolute() {
                 root_name(ui, area, &path, note(node), color)
@@ -794,7 +790,7 @@ impl App {
         }
         let added = actions
             .add
-            .zip(self.tree.as_ref())
+            .zip(self.state.tree())
             .map(|(index, tree)| self.selection.paths(tree, &index));
         if let Some(index) = actions.toggled {
             if !self.expanded.remove(&index) {
@@ -931,7 +927,7 @@ impl App {
             .frame(chrome.inner_margin(toolbar))
             .show(ui, |ui| self.toolbar(ui));
         self.handle_keys(ctx);
-        if self.tree.is_some() {
+        if self.state.tree().is_some() {
             egui::Panel::bottom("status")
                 .frame(chrome.inner_margin(status))
                 .show(ui, |ui| self.status_bar(ui));
@@ -943,18 +939,21 @@ impl App {
             .show(ui, |ui| self.suspects_panel(ui));
         let content = egui::Frame::central_panel(&ctx.global_style()).inner_margin(8);
         egui::CentralPanel::default().frame(content).show(ui, |ui| {
-            if self.tree.is_some() {
-                self.tree_view(ui);
-            } else if let Some(problem) = &self.failure {
-                ui.vertical_centered(|ui| {
-                    ui.add_space((ui.available_height() / 2.0 - 32.0).max(0.0));
-                    ui.label(&problem.text);
-                    details::button(ui, problem);
-                });
-            } else if self.scan.is_none() {
-                ui.centered_and_justified(|ui| {
-                    ui.label(&self.status);
-                });
+            let message = |ui: &mut egui::Ui, text: &str| {
+                ui.centered_and_justified(|ui| ui.label(text));
+            };
+            match &self.state {
+                State::Done(_) => self.tree_view(ui),
+                State::Failed(problem) => {
+                    ui.vertical_centered(|ui| {
+                        ui.add_space((ui.available_height() / 2.0 - 32.0).max(0.0));
+                        ui.label(&problem.text);
+                        details::button(ui, problem);
+                    });
+                }
+                _ if self.scan.is_some() => {}
+                State::Idle => message(ui, "Pick a drive or folder, then press Scan."),
+                State::Cancelled => message(ui, &ScanError::Cancelled.to_string()),
             }
         });
         if let Some((browser, picking)) = &mut self.browser {
@@ -1113,176 +1112,41 @@ fn clipboard_path(path: &Path) -> String {
     }
 }
 
-/// How the usual suspects came out: paths listed, shown in the tree and not found.
-struct Listed {
-    listed: usize,
-    shown: usize,
-    missing: usize,
-}
-
-impl Listed {
-    fn new(listed: usize, tree: &Node) -> Self {
-        let missing = |node: &&Node| node.problem == Some(io::ErrorKind::NotFound);
-        Self {
-            listed,
-            shown: tree.children.len(),
-            missing: tree.children.iter().filter(missing).count(),
+/// The headline of a scan and, for a disk of known size, its bar.
+fn usage(ui: &mut egui::Ui, scanned: &Scanned) {
+    ui.horizontal_wrapped(|ui| {
+        ui.label(headline(ui, scanned));
+        if let Some(unseen) = scanned.unseen() {
+            ui.label(format!("· {unseen}")).on_hover_text(
+                "Used space minus the scan's total. It can include items the app has no \
+                 access to, skipped links and system data. The scan can't tell which.",
+            );
         }
-    }
-
-    fn line(&self) -> String {
-        let mut line = format!("{SUSPECTS}: {} listed", format_count(self.listed as u64));
-        let inside = self.listed.saturating_sub(self.shown);
-        if inside > 0 {
-            let inside = format_count(inside as u64);
-            line.push_str(&format!(" · {inside} inside another, counted once"));
-        }
-        if self.missing > 0 {
-            let missing = format_count(self.missing as u64);
-            line.push_str(&format!(" · {missing} not found"));
-        }
-        line
+    });
+    if let Some((total, free)) = scanned.disk().filter(|disk| disk.0 > 0) {
+        let size = vec2(ui.available_width(), 8.0);
+        let (track, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+        table::bar(ui, track, total.saturating_sub(free) as f32 / total as f32);
     }
 }
 
-struct Totals {
-    /// Total and free bytes of the disk that holds the scanned folder.
-    disk: Option<(u64, u64)>,
-    /// Takes the place of the disk line after a scan of the usual suspects.
-    suspects: Option<Listed>,
-    size: u64,
-    files: u64,
-    seconds: f32,
-    denied: u64,
-    links: u64,
-    errors: u64,
-}
-
-/// What stands before the free space in the disk line.
-const TOTAL: &str = " GB total. ";
-
-/// Splits a status into the text before the free space of the disk line, that part and the rest.
-fn split_free(status: &str) -> Option<(&str, &str, &str)> {
-    let line = status.lines().next()?;
-    if !line.starts_with("Disk Usage: ") {
-        return None;
+/// The headline with the free space in green.
+fn headline(ui: &egui::Ui, scanned: &Scanned) -> egui::WidgetText {
+    let (before, free) = scanned.headline();
+    if free.is_empty() {
+        return before.into();
     }
-    let start = line.find(TOTAL)? + TOTAL.len();
-    let (head, tail) = status.split_at(line.len());
-    Some((&head[..start], &head[start..], tail))
-}
-
-fn status_text(ui: &egui::Ui, status: &str) -> egui::WidgetText {
-    let Some((before, free, after)) = split_free(status) else {
-        return status.into();
-    };
     let green = palette::of(ui.visuals()).green;
     let text = ui.visuals().text_color();
     let font = egui::TextStyle::Body.resolve(ui.style());
     let mut job = egui::text::LayoutJob::default();
-    for (part, color) in [(before, text), (free, green), (after, text)] {
+    for (part, color) in [(before, text), (free, green)] {
         let mut format = egui::TextFormat::simple(font.clone(), color);
         // As plain labels in the same row are.
         format.valign = egui::Align::Center;
-        job.append(part, 0.0, format);
+        job.append(&part, 0.0, format);
     }
     job.into()
-}
-
-/// The disk's use in whole GB and percent; free is what keeps both adding up to the total.
-fn disk_line(total: u64, free: u64) -> String {
-    let used = total.saturating_sub(free);
-    let used_gb = used >> 30;
-    let total_gb = total >> 30;
-    let used_percent = (used as f64 / total as f64 * 100.0).round() as u64;
-    let percent =
-        |part: u64, rounded: u64| match table::percent((part as f64 / total as f64) as f32) {
-            tiny if tiny.starts_with('<') => tiny,
-            _ => format!("{rounded}%"),
-        };
-    format!(
-        "Disk Usage: {used_gb} GB ({}) out of {total_gb}{TOTAL}{} GB free ({})",
-        percent(used, used_percent),
-        total_gb - used_gb,
-        percent(total - used, 100 - used_percent)
-    )
-}
-
-/// Used space that a scan of a whole drive did not see, if it is at least 1 GB and 1% of the used.
-fn unseen_line(total: u64, free: u64, scanned: u64) -> Option<String> {
-    let used = total.saturating_sub(free);
-    let unseen = used.saturating_sub(scanned);
-    (unseen >= (1 << 30).max(used / 100))
-        .then(|| format!("{} GB couldn't be scanned", format_count(unseen >> 30)))
-}
-
-fn summary(totals: &Totals) -> String {
-    let disk = match totals.disk {
-        Some((total, free)) if total > 0 => disk_line(total, free),
-        _ => "Disk: size unknown".into(),
-    };
-    let first = totals.suspects.as_ref().map_or(disk, Listed::line);
-    format!(
-        "{first}\nScanned: {} in {}, {:.1} s{}",
-        format_size(totals.size),
-        format_number(totals.files, "file"),
-        totals.seconds,
-        skipped(totals),
-    )
-}
-
-/// The denied count, which can include files, unless it is zero.
-fn unopened(count: u64) -> Option<String> {
-    (count > 0).then(|| format!("{} couldn't be opened", format_number(count, "item")))
-}
-
-/// What the scan left out, as a line of its own; empty if nothing.
-fn skipped(totals: &Totals) -> String {
-    let links =
-        (totals.links > 0).then(|| format!("{} skipped", format_number(totals.links, "link")));
-    let errors = (totals.errors > 0).then(|| format_number(totals.errors, "other error"));
-    let parts: Vec<_> = [unopened(totals.denied), links, errors]
-        .into_iter()
-        .flatten()
-        .collect();
-    if parts.is_empty() {
-        String::new()
-    } else {
-        format!("\n{}", parts.join(" · "))
-    }
-}
-
-fn format_count(count: u64) -> String {
-    let digits = count.to_string();
-    let mut out = String::new();
-    for (i, digit) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    out
-}
-
-/// A count with its unit, which takes an "s" unless there is one.
-fn format_number(count: u64, unit: &str) -> String {
-    let plural = if count == 1 { "" } else { "s" };
-    format!("{} {unit}{plural}", format_count(count))
-}
-
-fn format_size(bytes: u64) -> String {
-    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
-    let mut value = bytes as f64;
-    let mut unit = 0;
-    while value >= 1024.0 && unit < UNITS.len() - 1 {
-        value /= 1024.0;
-        unit += 1;
-    }
-    if unit == 0 {
-        format!("{bytes} B")
-    } else {
-        format!("{value:.1} {}", UNITS[unit])
-    }
 }
 
 #[cfg(test)]

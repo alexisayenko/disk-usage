@@ -11,8 +11,9 @@ use scanner::Node;
 
 use crate::browser::Browser;
 use crate::details::{self, Problem};
+use crate::format::format_size;
 use crate::suspects::{same_name, Store};
-use crate::{about, clipboard_path, format_size, menu, palette, table};
+use crate::{about, clipboard_path, menu, palette, table};
 use crate::{App, Picking, SUSPECTS};
 
 /// The narrowest panel that holds the heading and its three buttons in one row.
@@ -86,7 +87,7 @@ impl App {
 
     /// Takes over what the tree says about the listed paths. The others keep what is known.
     pub fn update_sizes(&mut self) {
-        let Some(tree) = &self.tree else {
+        let Some(tree) = self.state.tree() else {
             return;
         };
         for path in &self.suspects {
@@ -102,7 +103,7 @@ impl App {
 
     /// Opens the folders above `path` in the tree, selects it and scrolls to it.
     fn jump(&mut self, ctx: &egui::Context, path: &Path) {
-        let Some(index) = self.tree.as_ref().and_then(|tree| locate(tree, path)) else {
+        let Some(index) = self.state.tree().and_then(|tree| locate(tree, path)) else {
             let scanning = self.scan.is_some();
             self.hint(ctx, if scanning { SCANNING } else { NOT_IN_TREE });
             return;

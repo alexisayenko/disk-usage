@@ -12,6 +12,8 @@ the desktop UI (package `disk-usage`). The reasons are in the
 | `scanner/src/lib.rs` | Walks folders and returns a tree of nodes |
 | `scanner/tests/readonly_guard.rs` | Fails when code breaks the read-only rule |
 | `app/src/main.rs` | Main window: toolbar, size tree, status bar, drive list |
+| `app/src/summary.rs` | Result of a finished scan and the texts that sum it up |
+| `app/src/format.rs` | Counts and sizes as text |
 | `app/src/table.rs` | Columns, bars and icons of the tree; cutting of long paths |
 | `app/src/sidebar.rs` | Usual suspects panel, its sizes and the jump to the tree |
 | `app/src/suspects.rs` | Reads and writes the usual suspects list, the only written file |
@@ -34,8 +36,10 @@ the desktop UI (package `disk-usage`). The reasons are in the
    because the recursion goes as deep as the folders do.
 3. `Progress` holds counters and the cancel flag, which both sides can use at
    the same time. The UI redraws every 100 ms while a scan runs.
-4. The result comes back over a channel: the whole tree, "cancelled" or an
-   error. A panic becomes an error
+4. For a drive or folder, the same thread then reads the total and free space
+   of its disk.
+5. The result comes back over a channel: the whole tree with the disk space,
+   "cancelled" or an error. A panic becomes an error
    ([ADR-0014](decisions/adr-0014-scan-errors-in-memory.md)).
 
 "Scan all" calls `scanner::scan_list` instead. It scans each listed path as its

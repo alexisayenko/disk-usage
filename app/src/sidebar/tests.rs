@@ -4,6 +4,9 @@ use std::fs;
 
 use egui::{Event, Key, Modifiers, PointerButton, Pos2};
 
+use crate::tests::scanned;
+use crate::State;
+
 fn node(name: impl AsRef<OsStr>, size: u64, children: Vec<Node>) -> Node {
     Node {
         name: name.as_ref().to_owned(),
@@ -214,13 +217,13 @@ fn the_order_on_screen_leaves_the_file_alone_and_sizes_outlive_the_tree() {
     assert!(panel.at("small").top() < panel.at("big").top());
 
     let children = vec![node("big", 2048, vec![]), node("small", 1, vec![])];
-    panel.app.tree = Some(node(panel.tmp.path(), 2049, children));
+    panel.app.state = State::Done(scanned(node(panel.tmp.path(), 2049, children)));
     panel.app.update_sizes();
     panel.frame(Vec::new());
     assert!(panel.at("big").top() < panel.at("small").top());
     assert_eq!(panel.at("2.0 KB").right(), panel.at("1 B").right());
 
-    panel.app.tree = None;
+    panel.app.state = State::Idle;
     panel.app.update_sizes();
     panel.frame(Vec::new());
     assert!(panel.shows("2.0 KB"));
@@ -244,7 +247,7 @@ fn a_click_jumps_to_the_row_or_gives_a_hint() {
     tree.name = panel.tmp.path().parent().unwrap().into();
     let inner = node(Path::new(&holder).file_name().unwrap(), 1, tree.children);
     tree.children = vec![node("other", 5, vec![]), inner];
-    panel.app.tree = Some(tree);
+    panel.app.state = State::Done(scanned(tree));
     panel.app.expanded = HashSet::from([Vec::new()]);
     panel.app.rebuild_rows();
     assert_eq!(panel.app.rows.len(), 3);
