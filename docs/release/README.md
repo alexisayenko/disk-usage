@@ -9,11 +9,12 @@ and are not signed. Newest first:
 
 | Version | Date | Builds | What is new |
 | --- | --- | --- | --- |
+| [v0.4.0](https://github.com/alexisayenko/disk-usage/releases/tag/v0.4.0) | 2026-12-31 | macOS arm64, Windows x64 | New window with themes, menu and About, sizes in the usual suspects list, no freeze on slow drives ([task-0027](../tasks/task-0027.md)) |
 | [v0.3.0](https://github.com/alexisayenko/disk-usage/releases/tag/v0.3.0) | 2026-12-30 | Windows x64 | Copy a full path, free space in the summary ([task-0014](../tasks/task-0014.md)) |
 | [v0.2.0](https://github.com/alexisayenko/disk-usage/releases/tag/v0.2.0) | 2026-12-23 | macOS arm64, Windows x64 | First macOS build, usual suspects, row selection ([task-0012](../tasks/task-0012.md), [task-0013](../tasks/task-0013.md)) |
 | [v0.1.0](https://github.com/alexisayenko/disk-usage/releases/tag/v0.1.0) | 2026-12-23 | Windows x64 | First release |
 
-These three releases were made before the change to the MIT license.
+The releases up to v0.3.0 were made before the change to the MIT license.
 
 ## Licenses
 

@@ -27,12 +27,11 @@ are not signed, so Windows or macOS may show a warning.
 
 | System | Latest build |
 | --- | --- |
-| Windows 11 (x64) | [v0.3.0](https://github.com/alexisayenko/disk-usage/releases/tag/v0.3.0), `disk-usage-0.3.0-windows-x64.zip` |
-| macOS (Apple silicon) | [v0.2.0](https://github.com/alexisayenko/disk-usage/releases/tag/v0.2.0), `disk-usage-0.2.0-macos-arm64.tar.gz` |
+| Windows 11 (x64) | [v0.4.0](https://github.com/alexisayenko/disk-usage/releases/tag/v0.4.0), `disk-usage-0.4.0-windows-x64.zip` |
+| macOS (Apple silicon) | [v0.4.0](https://github.com/alexisayenko/disk-usage/releases/tag/v0.4.0), `disk-usage-0.4.0-macos-arm64.tar.gz` |
 
-Both builds are older than the code on `main`. They do not have the window in
-the pictures: the themes, the menu, the About window and the sizes in the usual
-suspects list came later. To get these, build the app yourself.
+The macOS build of v0.4.0 passes the automated tests but has not been tried by
+hand.
 
 ## Build
 
